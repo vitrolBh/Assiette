@@ -474,9 +474,9 @@ nav.tabs svg { width:22px; height:22px; }
     <div class="field">
       <label>Modèle</label>
       <select id="s-model">
-        <option value="claude-sonnet-4-5">Claude Sonnet 4.5 (recommandé)</option>
-        <option value="claude-haiku-4-5">Claude Haiku 4.5 (rapide, économique)</option>
-        <option value="claude-opus-4-1">Claude Opus 4.1 (précision max)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (recommandé)</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 (rapide, très économique)</option>
+        <option value="claude-opus-5-5">Claude Opus 5.5 (précision max)</option>
       </select>
     </div>
     <button class="btn sec" onclick="saveAI()">Enregistrer</button>
@@ -559,12 +559,23 @@ nav.tabs svg { width:22px; height:22px; }
     <label style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:5px">★ Favoris — 1 tap pour réajouter</label>
     <div class="chips" id="add-fav-list"></div>
   </div>
-  <div class="srcs">
-    <button class="src" onclick="startPhoto()"><div class="e">📷</div><div class="t">Photo</div><div class="s">Analyse IA</div></button>
-    <button class="src" onclick="startVoice()"><div class="e">🎙️</div><div class="t">Décrire</div><div class="s">Dictée / texte</div></button>
-    <button class="src" onclick="startManual()"><div class="e">✏️</div><div class="t">Manuel</div><div class="s">Macros connues</div></button>
+  <div class="field">
+    <label for="add-desc">Ton repas</label>
+    <textarea id="add-desc" rows="3" placeholder="Ex : pâtes carbonara, une tranche de pain, un verre de jus d’orange — ou juste une précision sur la photo"></textarea>
   </div>
-  <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+  <div id="add-photo-preview" style="display:none;position:relative;margin-bottom:12px">
+    <img style="width:100%;max-height:200px;object-fit:cover;border-radius:12px;display:block" alt="Photo du repas">
+    <button class="btn sec" onclick="clearAddPhoto()" aria-label="Retirer la photo" style="position:absolute;top:8px;right:8px;width:auto;padding:4px 10px;background:var(--surface)">✕</button>
+  </div>
+  <div class="srcs">
+    <button class="src" onclick="pickPhoto('camera')"><div class="e">📷</div><div class="t">Caméra</div></button>
+    <button class="src" onclick="pickPhoto('library')"><div class="e">🖼️</div><div class="t">Photothèque</div></button>
+    <button class="src" id="mic-btn" onclick="toggleMic()"><div class="e">🎙️</div><div class="t" id="mic-lbl">Dicter</div></button>
+  </div>
+  <button class="btn" style="margin-top:8px" onclick="analyzeAdd()">Analyser avec Claude</button>
+  <button class="btn ghost" style="display:block;margin:6px auto 0" onclick="startManual()">✏️ Je connais les macros</button>
+  <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="photo-library" accept="image/*" hidden>
 </div>
 
 <!-- ============ SHEET : ANALYSE IA ============ -->
@@ -572,24 +583,6 @@ nav.tabs svg { width:22px; height:22px; }
   <div class="grab"></div>
   <h2 id="ai-title">Analyse du repas</h2>
   <div id="ai-photo-preview" style="display:none;margin-bottom:10px"><img style="width:100%;max-height:220px;object-fit:cover;border-radius:12px" alt="Photo du repas"></div>
-  <div id="ai-describe" style="display:none">
-    <div class="field">
-      <label>Décris ton repas (parle ou tape)</label>
-      <textarea id="ai-desc-input" rows="3" placeholder="Ex : une assiette de pâtes carbonara avec une tranche de pain et un verre de jus d’orange"></textarea>
-    </div>
-    <div class="row" style="margin-bottom:10px">
-      <button class="btn sec" id="mic-btn" style="width:auto;flex:none" onclick="toggleMic()">🎙️ Dicter</button>
-      <button class="btn" onclick="analyzeText()">Analyser</button>
-    </div>
-    <div class="tiny">Astuce : le micro du clavier iPhone fonctionne aussi très bien dans la zone de texte.</div>
-  </div>
-  <div id="ai-photo-context" style="display:none">
-    <div class="field">
-      <label>Précision (optionnel)</label>
-      <input id="ai-ctx-input" placeholder="Ex : c’est du riz complet, portion normale">
-    </div>
-    <button class="btn" onclick="analyzePhoto()">Analyser la photo</button>
-  </div>
   <div id="ai-loading" class="thinking" style="display:none"><div class="spin"></div><div class="small" id="ai-loading-txt">Claude analyse ton repas…</div></div>
   <div id="ai-error" style="display:none" class="qbox"></div>
   <div id="ai-result" style="display:none">
@@ -666,6 +659,8 @@ nav.tabs svg { width:22px; height:22px; }
     <span id="rpe-selector-date"></span> — Évalue ta perception de l'effort (1–10)
   </div>
   <div class="chips" id="rpe-selector-values"></div>
+  <div class="tiny" id="rpe-selector-src" style="margin-top:10px"></div>
+  <button class="btn sec" id="rpe-resync-btn" style="margin-top:10px" onclick="resyncWorkout($('rpe-selector-id').value)">↻ Récupérer le RPE depuis Strava</button>
   <input type="hidden" id="rpe-selector-id">
 </div>
 
@@ -702,7 +697,8 @@ nav.tabs svg { width:22px; height:22px; }
   </div>
   <div id="plan-edit" style="display:none">
     <div class="tiny" style="color:var(--ink2);margin-bottom:12px">Importer le plan de cette semaine</div>
-    <input type="file" id="plan-photo-input" accept="image/*" style="margin-bottom:12px">
+    <input type="file" id="plan-photo-input" accept="image/*,application/pdf" style="margin-bottom:12px">
+    <div class="tiny" style="margin-bottom:12px">Capture d'écran, photo ou PDF du plan.</div>
     <button class="btn" onclick="analyzePlanPhoto()" id="plan-analyze-btn">Analyser la capture</button>
     <button class="btn sec" onclick="setPlanEmpty()">Pas de plan cette semaine</button>
     <div id="plan-loading" class="thinking" style="display:none;margin-top:12px"><div class="spin"></div><div class="small">Analyse en cours…</div></div>
@@ -730,14 +726,23 @@ nav.tabs svg { width:22px; height:22px; }
 <script>
 "use strict";
 /* ================= Application ================= */
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.8.0";
 /* ================= État & stockage ================= */
 const LS_KEY = "assiette_v1";
+/* Modèles Claude : Sonnet 4.5 / Opus 4.1 sont retirés, Haiku 4.5 est remplacé par Haiku 5.5. */
+const MODEL_DEFAULT = "claude-sonnet-5-5";
+const MODEL_FAST = "claude-haiku-5-5";
+const MODEL_MIGRATE = {
+  "claude-sonnet-4-5":"claude-sonnet-5-5", "claude-sonnet-4-5-20250929":"claude-sonnet-5-5",
+  "claude-haiku-4-5":"claude-haiku-5-5", "claude-haiku-4-5-20251001":"claude-haiku-5-5",
+  "claude-opus-4-1":"claude-opus-5-5", "claude-opus-4-1-20250805":"claude-opus-5-5",
+};
 const DEFAULTS = { kcal:2200, prot:140, gluc:230, lip:73 };
 let db = loadDB();
 db.favorites = db.favorites || [];
 db.settings.withings = db.settings.withings || null;
 db.settings.strava = db.settings.strava || null;
+if (MODEL_MIGRATE[db.settings.model]) db.settings.model = MODEL_MIGRATE[db.settings.model];
 db.settings.sport = db.settings.sport || { phase:"reprise", contraintes:"", objectifs:[] };
 db.settings.diet = db.settings.diet || "omnivore";
 db.settings.dietNotes = db.settings.dietNotes || "";
@@ -746,6 +751,7 @@ db.settings.complements = db.settings.complements || [];
 db.settings.coachSoir = db.settings.coachSoir || false;
 db.settings.coachSoirHeure = db.settings.coachSoirHeure || 21;
 db.workouts = db.workouts || {};
+Object.entries(db.workouts).forEach(([k,w])=>{ if (w && !w.id) w.id = k; });
 db.plan = db.plan || {};
 db.coachCache = db.coachCache || {};
 
@@ -766,7 +772,7 @@ function loadDB(){
     const raw = localStorage.getItem(LS_KEY);
     if (raw) return JSON.parse(raw);
   } catch(e) { console.warn("localStorage indisponible", e); }
-  return { settings:{ apiKey:"", model:"claude-sonnet-4-5", withings:null, strava:null,
+  return { settings:{ apiKey:"", model:"claude-sonnet-5-5", withings:null, strava:null,
       goals:{ mode:"default", manual:{...DEFAULTS},
         profile:{ sexe:"H", age:35, taille:178, poids:78, act:1.375, obj:0 } },
       sport:{ phase:"reprise", contraintes:"", objectifs:[] },
@@ -1057,14 +1063,10 @@ async function askCoach(){
 
   const prompt = `Contexte: ${JSON.stringify(ctx)}`;
   const messages = [{role:"user", content:prompt}];
-  const model = "claude-haiku-4-5-20251001";
+  const model = MODEL_FAST;
 
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method:"POST", headers:{"content-type":"application/json", "x-api-key":db.settings.apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model, max_tokens:1000, system:SYS_PROMPT_COACH_QUOI, messages})});
-    if (!r.ok) throw new Error((await r.json()).error?.message || `Erreur ${r.status}`);
-    const resp = (await r.json()).content[0].text;
+    const resp = (await claudeRequest({ model, messages, system:SYS_PROMPT_COACH_QUOI, maxTokens:8000 })).text;
     const result = parseJSON(resp);
     db.coachCache[cacheKey] = {ctxHash, result};
     save();
@@ -1082,14 +1084,10 @@ async function askCoachSoir(){
 
   const prompt = `Contexte: ${JSON.stringify(ctx)}`;
   const messages = [{role:"user", content:prompt}];
-  const model = "claude-sonnet-4-5";
+  const model = MODEL_DEFAULT;
 
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method:"POST", headers:{"content-type":"application/json", "x-api-key":db.settings.apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model, max_tokens:1500, system:SYS_PROMPT_COACH_SOIR, messages})});
-    if (!r.ok) throw new Error((await r.json()).error?.message || `Erreur ${r.status}`);
-    const resp = (await r.json()).content[0].text;
+    const resp = (await claudeRequest({ model, messages, system:SYS_PROMPT_COACH_SOIR, maxTokens:8000 })).text;
     const result = parseJSON(resp);
     db.coachCache[cacheKey] = {ctxHash, result, timestamp:Date.now()};
     save();
@@ -1132,14 +1130,10 @@ async function askCoachMicronutrients(){
 
   const prompt = `Contexte: ${JSON.stringify(ctx)}`;
   const messages = [{role:"user", content:prompt}];
-  const model = "claude-haiku-4-5-20251001";
+  const model = MODEL_FAST;
 
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method:"POST", headers:{"content-type":"application/json", "x-api-key":db.settings.apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model, max_tokens:1000, system:SYS_PROMPT_COACH_MICRONUTRIMENTS, messages})});
-    if (!r.ok) throw new Error((await r.json()).error?.message || `Erreur ${r.status}`);
-    const resp = (await r.json()).content[0].text;
+    const resp = (await claudeRequest({ model, messages, system:SYS_PROMPT_COACH_MICRONUTRIMENTS, maxTokens:8000 })).text;
     const result = parseJSON(resp);
     db.coachCache[cacheKey] = {ctxHash, result};
     save();
@@ -1293,7 +1287,7 @@ Données:
 - Qualité: ${ctx.qualite.joursAvecRepas}/${ctx.qualite.joursRenseignes} j avec repas, ${ctx.qualite.seancesAvecRPE}/${ctx.qualite.seancesAvecFC} séances avec RPE/FC`}];
 
   try {
-    const resp = await callClaude(messages, SYS_PROMPT_COACH, 2000);
+    const resp = await callClaude(messages, SYS_PROMPT_COACH, 12000, "medium");
     const analysis = parseJSON(resp);
     analysisCache[cacheKey] = analysis;
     return analysis;
@@ -1335,40 +1329,38 @@ function renderPlanSeances(){
   `).join("");
 }
 function removePlanSeance(idx){ state_plan.seances.splice(idx, 1); renderPlanSeances(); }
-function analyzePlanPhoto(){
+function fileToBase64(file){
+  return new Promise((res, rej)=>{
+    const rd = new FileReader();
+    rd.onload = ()=>res(String(rd.result).split(",")[1]);
+    rd.onerror = ()=>rej(new Error("Lecture du fichier impossible"));
+    rd.readAsDataURL(file);
+  });
+}
+async function analyzePlanPhoto(){
   const file = $("plan-photo-input").files[0];
   if (!file){ toast("Choisis une image d'abord", true); return; }
-  const reader = new FileReader();
-  reader.onload = async (e)=>{
-    $("plan-loading").style.display = "block"; $("plan-error").style.display = "none";
-    try {
-      const base64 = e.target.result.split(",")[1];
-      const resp = await callClaudeWithImage([{ role:"user", content:[{type:"image",media_type:"image/jpeg",data:base64}, {type:"text",text:"Analyse ce plan d'entraînement et extrais les séances."}] }], SYS_PROMPT_PLAN);
-      const plan = parseJSON(resp);
-      state_plan.week = plan.semaine || getCurrentWeekISO();
-      state_plan.seances = plan.seances || [];
-      state_plan.mode = "view";
-      renderPlanSeances();
-      $("plan-view").style.display = "block"; $("plan-edit").style.display = "none";
-      $("plan-loading").style.display = "none";
-    } catch(err){ $("plan-error").textContent = err.message; $("plan-error").style.display = "block"; $("plan-loading").style.display = "none"; }
-  };
-  reader.readAsDataURL(file);
-}
-async function callClaudeWithImage(messages, sys_prompt){
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method:"POST",
-    headers:{ "content-type":"application/json", "x-api-key": db.settings.apiKey,
-      "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
-    body: JSON.stringify({ model: db.settings.model||"claude-sonnet-4-5", max_tokens: 1500,
-      system: sys_prompt, messages })
-  });
-  if (!r.ok){
-    const err = await r.json().catch(()=>({}));
-    throw new Error(err?.error?.message || ("Erreur API ("+r.status+")"));
-  }
-  const data = await r.json();
-  return (data.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+  if (!db.settings.apiKey) return needKey();
+  $("plan-loading").style.display = "flex"; $("plan-error").style.display = "none"; $("plan-analyze-btn").disabled = true;
+  try {
+    let block;
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)){
+      block = { type:"document", source:{ type:"base64", media_type:"application/pdf", data: await fileToBase64(file) } };
+    } else {
+      // Ré-encode en JPEG (gère PNG, HEIC iPhone, grandes captures) — plus grand que pour un repas : il y a du texte à lire.
+      const { dataUrl } = await resizeImage(file, 2000, .9);
+      block = { type:"image", source:{ type:"base64", media_type:"image/jpeg", data: dataUrl.split(",")[1] } };
+    }
+    const txt = `Nous sommes le ${todayStr()} (semaine ${getCurrentWeekISO()}). Analyse ce plan d'entraînement et extrais les séances.`;
+    const resp = await callClaude([{ role:"user", content:[ block, { type:"text", text: txt } ] }], SYS_PROMPT_PLAN, 8000);
+    const plan = parseJSON(resp);
+    state_plan.week = plan.semaine || getCurrentWeekISO();
+    state_plan.seances = Array.isArray(plan.seances) ? plan.seances : [];
+    state_plan.mode = "view";
+    renderPlanSeances();
+    $("plan-view").style.display = "block"; $("plan-edit").style.display = "none";
+  } catch(err){ $("plan-error").textContent = err.message||String(err); $("plan-error").style.display = "block"; }
+  $("plan-loading").style.display = "none"; $("plan-analyze-btn").disabled = false;
 }
 function setPlanEmpty(){ db.plan[state_plan.week] = {aucunPlan:true, source:"app"}; save(); closeSheets(); toast("Pas de plan cette semaine ✓"); if (state.page==="training") renderTraining(); }
 function savePlan(){ db.plan[state_plan.week] = {aucunPlan:false, source:"app", seances:state_plan.seances}; save(); closeSheets(); toast("Plan enregistré ✓"); if (state.page==="training") renderTraining(); }
@@ -1556,7 +1548,7 @@ function renderTraining(){
       <div class="v num">${r0(this_week.charge)}</div>
       <div class="tiny">${formatChange(this_week.charge, last_week.charge)}</div>
     </div>`;
-  const recent = Object.values(db.workouts).sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).slice(0,20);
+  const recent = Object.entries(db.workouts).map(([k,w])=>({ ...w, id: w.id||k })).sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).slice(0,20);
   $("training-workouts").innerHTML = recent.map(w=>{
     const rpe = w.rpe || w.perceived_exertion;
     const msg = getRPEMessage(w);
@@ -1565,7 +1557,7 @@ function renderTraining(){
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px">
           <div style="font-weight:600;font-size:14px;flex:1">${w.nom}</div>
-          ${!rpe?`<button class="btn ghost" style="width:auto;font-size:12px;padding:2px 6px;color:var(--muted)" onclick="openRPESelector('${w.date}',${w.id})">RPE ?</button>`:""}
+          <button class="btn ghost" style="width:auto;font-size:12px;padding:2px 6px;color:${rpe?"var(--accent)":"var(--muted)"}" onclick="openRPESelector('${w.date}','${esc(String(w.id))}')">${rpe?"RPE "+rpe+" ✎":"RPE ?"}</button>
         </div>
         <div style="font-size:13px;color:var(--ink2);margin-bottom:4px">${fmtDate(w.date)} ${w.debut}</div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px">
@@ -1574,7 +1566,6 @@ function renderTraining(){
           ${w.kcal?`<span>${r0(w.kcal)} kcal</span>`:""}
           ${w.fc_moy?`<span>FC ${r0(w.fc_moy)} bpm</span>`:""}
           ${w.relative_effort?`<span>RE ${r0(w.relative_effort)}</span>`:""}
-          ${rpe?`<span style="color:var(--accent)">RPE ${rpe}</span>`:""}
         </div>
         ${msg?`<div style="font-size:12px;color:var(--ink2);font-style:italic">${msg}</div>`:""}
       </div>
@@ -1608,8 +1599,10 @@ function openRPESelector(date, id){
   $("rpe-selector-values").innerHTML = Array.from({length:10},(_, i)=>{
     const val = i+1;
     const lbl = labels[val] || "";
-    return `<button class="chip" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1;padding:8px 4px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);cursor:pointer;transition:all .2s">${val}${lbl?'<br><span style="font-size:11px;color:var(--muted)">'+lbl+'</span>':""}</button>`;
+    return `<button class="chip${w.rpe===val?" on":""}" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1;padding:8px 4px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);cursor:pointer;transition:all .2s">${val}${lbl?'<br><span style="font-size:11px;color:var(--muted)">'+lbl+'</span>':""}</button>`;
   }).join("");
+  $("rpe-selector-src").textContent = w.rpe ? `RPE actuel : ${w.rpe} (${w.rpeSrc==="app"?"saisi dans l'app":"importé de Strava"})` : "Pas encore de RPE pour cette séance.";
+  $("rpe-resync-btn").style.display = (db.settings.strava && w.source==="strava") ? "" : "none";
   openSheet("sheet-rpe");
 }
 function selectRPE(val){
@@ -1740,7 +1733,8 @@ function guessType(){
   return "dîner";
 }
 function openAddMeal(date){
-  state.add = { type:guessType(), date: date||todayStr(), source:null, photo:null, convo:[], result:null, editId:null };
+  state.add = { type:guessType(), date: date||todayStr(), source:null, photo:null, thumb:null, convo:[], result:null, editId:null };
+  $("add-desc").value = ""; $("add-photo-preview").style.display = "none";
   document.querySelectorAll("#add-type-chips .chip").forEach(c=>c.classList.toggle("on", c.dataset.t===state.add.type));
   renderAddFavorites();
   openSheet("sheet-add");
@@ -1795,23 +1789,27 @@ document.querySelectorAll("#add-type-chips .chip").forEach(c=>{
   });
 });
 
-/* ---------- Photo ---------- */
-function startPhoto(){
-  if (!db.settings.apiKey) return needKey();
-  $("photo-input").value = ""; $("photo-input").click();
+/* ---------- Photo (caméra ou photothèque) ---------- */
+function pickPhoto(kind){
+  const inp = $(kind==="camera" ? "photo-camera" : "photo-library");
+  inp.value = ""; inp.click();
 }
-$("photo-input").addEventListener("change", async e=>{
+async function onPhotoPicked(e){
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  const { dataUrl, thumb } = await resizeImage(f);
-  state.add.photo = dataUrl; state.add.thumb = thumb; state.add.source = "photo";
-  resetAISheet();
-  $("ai-title").textContent = "Analyse par photo";
-  const pv = $("ai-photo-preview"); pv.style.display = "block"; pv.querySelector("img").src = dataUrl;
-  $("ai-photo-context").style.display = "block";
-  openSheet("sheet-ai");
-});
-function resizeImage(file){
+  try {
+    const { dataUrl, thumb } = await resizeImage(f);
+    state.add.photo = dataUrl; state.add.thumb = thumb;
+    const pv = $("add-photo-preview"); pv.style.display = "block"; pv.querySelector("img").src = dataUrl;
+  } catch(err){ toast(err.message||"Image illisible", true); }
+}
+$("photo-camera").addEventListener("change", onPhotoPicked);
+$("photo-library").addEventListener("change", onPhotoPicked);
+function clearAddPhoto(){
+  state.add.photo = null; state.add.thumb = null;
+  $("add-photo-preview").style.display = "none";
+}
+function resizeImage(file, maxSide = 1100, quality = .82){
   return new Promise((res, rej)=>{
     const img = new Image();
     img.onload = ()=>{
@@ -1822,43 +1820,33 @@ function resizeImage(file){
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         return c.toDataURL("image/jpeg", q);
       };
-      res({ dataUrl: make(1100, .82), thumb: make(88, .6) });
+      res({ dataUrl: make(maxSide, quality), thumb: make(88, .6) });
       URL.revokeObjectURL(img.src);
     };
-    img.onerror = rej;
+    img.onerror = ()=>rej(new Error("Format d'image non pris en charge"));
     img.src = URL.createObjectURL(file);
   });
 }
 
-/* ---------- Dictée / texte ---------- */
-function startVoice(){
-  if (!db.settings.apiKey) return needKey();
-  state.add.source = "voix";
-  resetAISheet();
-  $("ai-title").textContent = "Décrire le repas";
-  $("ai-describe").style.display = "block";
-  openSheet("sheet-ai");
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  $("mic-btn").style.display = SR ? "" : "none";
-}
+/* ---------- Dictée ---------- */
 let rec = null;
 function toggleMic(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
   if (state.micOn) return stopMic();
+  let base = $("add-desc").value ? $("add-desc").value.trim()+" " : "";
   rec = new SR();
   rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = true;
-  let base = $("ai-desc-input").value ? $("ai-desc-input").value.trim()+" " : "";
+  if (!SR){ toast("Dictée indisponible ici — utilise le micro du clavier.", true); $("add-desc").focus(); return; }
   rec.onresult = e=>{
     let txt = "";
     for (let i=0;i<e.results.length;i++) txt += e.results[i][0].transcript;
-    $("ai-desc-input").value = base + txt;
+    $("add-desc").value = base + txt;
   };
-  rec.onend = ()=>{ state.micOn = false; $("mic-btn").textContent = "🎙️ Dicter"; };
+  rec.onend = ()=>{ state.micOn = false; $("mic-lbl").textContent = "Dicter"; };
   rec.onerror = ()=>{ stopMic(); toast("Micro indisponible — utilise la dictée du clavier.", true); };
-  rec.start(); state.micOn = true; $("mic-btn").textContent = "⏹ Stop";
+  rec.start(); state.micOn = true; $("mic-lbl").textContent = "Stop";
 }
-function stopMic(){ if (rec){ try{ rec.stop(); }catch(e){} rec = null; } state.micOn = false; const b=$("mic-btn"); if(b) b.textContent = "🎙️ Dicter"; }
+function stopMic(){ if (rec){ try{ rec.stop(); }catch(e){} rec = null; } state.micOn = false; const b=$("mic-lbl"); if(b) b.textContent = "Dicter"; }
 
 /* ---------- Manuel ---------- */
 function startManual(){
@@ -1979,20 +1967,32 @@ Règles :
 - Sois réaliste sur les portions (assiette standard française).
 - Les totaux doivent être cohérents avec la somme des ingrédients.`;
 
-async function callClaude(messages, sysPrompt = SYS_PROMPT, maxTokens = 1500){
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method:"POST",
-    headers:{ "content-type":"application/json", "x-api-key": db.settings.apiKey,
-      "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
-    body: JSON.stringify({ model: db.settings.model||"claude-sonnet-4-5", max_tokens: maxTokens,
-      system: sysPrompt, messages })
-  });
+/* Appel unique à l'API Claude. Les modèles 5.5 « réfléchissent » avant de répondre :
+   on fixe l'effort (low = rapide et économique) et on laisse de la marge à max_tokens. */
+async function claudeRequest({ messages, system, model, maxTokens = 8000, effort = "low" }){
+  model = model || db.settings.model || MODEL_DEFAULT;
+  const headers = { "content-type":"application/json", "x-api-key": db.settings.apiKey,
+    "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" };
+  const body = { model, max_tokens: maxTokens, system, messages, output_config:{ effort } };
+  if (!model.startsWith("claude-haiku")){
+    // Si un filtre de sécurité refuse à tort, l'API rejoue la requête sur un modèle de repli.
+    headers["anthropic-beta"] = "server-side-fallback-2026-07-01";
+    body.fallbacks = "default";
+  }
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers, body: JSON.stringify(body) });
   if (!r.ok){
     const err = await r.json().catch(()=>({}));
     throw new Error(err?.error?.message || ("Erreur API ("+r.status+")"));
   }
   const data = await r.json();
-  return (data.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+  if (data.stop_reason === "refusal") throw new Error("Claude a refusé cette demande. Reformule ou passe en saisie manuelle.");
+  const content = data.content || [];
+  const text = content.filter(c=>c.type==="text").map(c=>c.text).join("");
+  if (!text && data.stop_reason === "max_tokens") throw new Error("Réponse coupée (trop longue). Réessaie.");
+  return { text, content };
+}
+async function callClaude(messages, sysPrompt = SYS_PROMPT, maxTokens = 8000, effort = "low"){
+  return (await claudeRequest({ messages, system: sysPrompt, maxTokens, effort })).text;
 }
 function parseJSON(text){
   const m = text.match(/\{[\s\S]*\}/);
@@ -2015,7 +2015,7 @@ function parseAI(text){
 }
 function needKey(){ toast("Ajoute d’abord ta clé API dans Réglages → IA"); showPage("settings"); closeSheets(); }
 function resetAISheet(){
-  ["ai-photo-preview","ai-describe","ai-photo-context","ai-loading","ai-error","ai-result"].forEach(i=>$(i).style.display="none");
+  ["ai-photo-preview","ai-loading","ai-error","ai-result"].forEach(i=>$(i).style.display="none");
   $("ai-questions").innerHTML = "";
 }
 function aiLoading(on, txt){
@@ -2027,31 +2027,38 @@ function aiFail(e){
   aiLoading(false);
   const box = $("ai-error"); box.style.display = "block";
   box.innerHTML = `<div class="q">Impossible d’analyser</div><div class="small">${esc(e.message||e)}</div>
-    <button class="btn sec" style="margin-top:8px" onclick="startManual()">Passer en saisie manuelle</button>`;
+    <button class="btn sec" style="margin-top:8px" onclick="openSheet('sheet-add')">Modifier ma saisie</button>
+    <button class="btn ghost" style="display:block;margin:4px auto 0" onclick="startManual()">Passer en saisie manuelle</button>`;
 }
 
-async function analyzePhoto(){
-  const ctx = $("ai-ctx-input").value.trim();
-  const b64 = state.add.photo.split(",")[1];
-  const content = [{ type:"image", source:{ type:"base64", media_type:"image/jpeg", data:b64 } },
-    { type:"text", text: (ctx? "Précision de l'utilisateur : "+ctx+"\n" : "") + `Analyse ce repas (type : ${state.add.type}).` }];
-  state.add.convo = [{ role:"user", content }];
-  $("ai-photo-context").style.display = "none";
-  await runAnalysis();
-}
-async function analyzeText(){
-  const desc = $("ai-desc-input").value.trim();
-  if (!desc) return toast("Décris d’abord ton repas");
+/* Un seul bouton : texte seul, photo seule, ou photo + précisions. */
+async function analyzeAdd(){
+  if (!db.settings.apiKey) return needKey();
+  const desc = $("add-desc").value.trim();
+  if (!desc && !state.add.photo) return toast("Décris ton repas ou ajoute une photo");
   stopMic();
-  state.add.convo = [{ role:"user", content: `Repas (${state.add.type}) décrit par l'utilisateur : « ${desc} »` }];
-  $("ai-describe").style.display = "none";
+  const intro = `Repas (${state.add.type}).`;
+  let content;
+  if (state.add.photo){
+    state.add.source = "photo";
+    content = [{ type:"image", source:{ type:"base64", media_type:"image/jpeg", data: state.add.photo.split(",")[1] } },
+      { type:"text", text: intro + (desc ? ` Précisions de l'utilisateur : « ${desc} »` : "") + " Analyse ce repas." }];
+  } else {
+    state.add.source = "voix";
+    content = `${intro} Décrit par l'utilisateur : « ${desc} »`;
+  }
+  state.add.convo = [{ role:"user", content }];
+  resetAISheet();
+  $("ai-title").textContent = "Analyse du repas";
+  if (state.add.photo){ const pv = $("ai-photo-preview"); pv.style.display = "block"; pv.querySelector("img").src = state.add.photo; }
+  openSheet("sheet-ai");
   await runAnalysis();
 }
 async function runAnalysis(){
   aiLoading(true, "Claude analyse ton repas…");
   try {
-    const text = await callClaude(state.add.convo);
-    state.add.convo.push({ role:"assistant", content:text });
+    const { text, content } = await claudeRequest({ messages: state.add.convo, system: SYS_PROMPT });
+    state.add.convo.push({ role:"assistant", content });
     state.add.result = parseAI(text);
     aiLoading(false); renderAIResult();
   } catch(e){ aiFail(e); }
@@ -2084,8 +2091,8 @@ async function answerAI(){
   $("ai-result").style.display = "none";
   aiLoading(true, "Claude affine l’estimation…");
   try {
-    const text = await callClaude(state.add.convo);
-    state.add.convo.push({ role:"assistant", content:text });
+    const { text, content } = await claudeRequest({ messages: state.add.convo, system: SYS_PROMPT });
+    state.add.convo.push({ role:"assistant", content });
     state.add.result = parseAI(text);
     aiLoading(false); renderAIResult();
   } catch(e){ aiFail(e); }
@@ -2461,55 +2468,119 @@ function workoutsOfDay(iso){
 function kcalOutOfDay(iso){
   return workoutsOfDay(iso).reduce((sum,w)=>sum+(w.kcal||0), 0);
 }
+/* Sync Strava.
+   - On relit toujours les 7 derniers jours (une sortie uploadée en retard, ou dont le RPE
+     a été saisi après coup dans Strava, est rattrapée à la sync suivante).
+   - Le détail (qui contient le RPE) n'est redemandé que pour les séances nouvelles ou sans RPE.
+   - Un RPE saisi dans l'app est prioritaire ; « Resynchroniser » sur une séance force la valeur Strava.
+   - Seule une vraie erreur d'autorisation déconnecte Strava (pas un quota dépassé ou un réseau lent). */
+const STRAVA_LOOKBACK_S = 7*86400;
+let stravaSyncing = false;
+function stravaAuthError(r, data){
+  return r.status === 401 || /authori[sz]ation/i.test(data?.message||"");
+}
+async function stravaPost(path, payload){
+  const s = db.settings.strava;
+  const call = ()=>fetch(STRAVA.worker+path, { method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({ access_token: s.access, ...payload }) });
+  let r = await call();
+  let data = await r.json().catch(()=>null);
+  if (stravaAuthError(r, data) && await stravaRefreshToken()){ r = await call(); data = await r.json().catch(()=>null); }
+  if (stravaAuthError(r, data)){ const e = new Error("Connexion Strava expirée — reconnecte-toi."); e.auth = true; throw e; }
+  if (r.status === 429 || /rate limit/i.test(data?.message||"")) throw new Error("Quota Strava atteint, réessaie dans 15 min.");
+  if (!r.ok || data == null) throw new Error(data?.message || ("Erreur Strava ("+r.status+")"));
+  return data;
+}
+function applyStravaActivity(act, d, forceRpe){
+  const key = String(act.id);
+  const prev = db.workouts[key] || {};
+  const stravaRpe = d && d.perceived_exertion ? d.perceived_exertion : null;
+  let rpe = prev.rpe ?? null, rpeSrc = prev.rpeSrc ?? null;
+  if (stravaRpe && (forceRpe || rpeSrc !== "app")){ rpe = stravaRpe; rpeSrc = "strava"; }
+  const src = d || act;
+  db.workouts[key] = {
+    ...prev, id: key,
+    date: act.start_date_local.slice(0,10), debut: act.start_date_local.slice(11,16), type: act.sport_type,
+    nom: src.name || act.name, duree_min: Math.round((src.moving_time||0)/60),
+    distance_km: r1((src.distance||0)/1000), denivele_m: Math.round(src.total_elevation_gain||0),
+    kcal: (d && d.calories) || prev.kcal || 0, fc_moy: src.average_heartrate||null, fc_max: src.max_heartrate||null,
+    relative_effort: src.suffer_score || prev.relative_effort || null, rpe, rpeSrc,
+    notes: prev.notes||"", source:"strava", syncedAt: Date.now()
+  };
+  return act.start_date_local.slice(0,10);
+}
+function updateDaysFromWorkouts(days){
+  days.forEach(iso=>{
+    const prev = dayInfo(iso);
+    db.days[iso] = { ...prev, kcalOut: Math.max(prev.kcalOut||0, kcalOutOfDay(iso)), exercice:true };
+  });
+}
 async function syncStrava(manual){
   const s = db.settings.strava; if (!s) return;
-  const ok = await stravaEnsureToken();
-  if (!ok){ disconnectStrava(); if (manual) toast("Connexion Strava expirée — reconnecte-toi.", true); return; }
+  if (stravaSyncing){ if (manual) toast("Synchronisation déjà en cours…"); return; }
+  stravaSyncing = true;
   try {
-    const r = await fetch(STRAVA.worker+"/strava/activities", { method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({ access_token: s.access, after: s.lastSync||0 }) });
-    const data = await r.json();
-    if (!Array.isArray(data)){ disconnectStrava(); if (manual) toast("Connexion Strava expirée — reconnecte-toi.", true); return; }
+    if (!(await stravaEnsureToken())) throw Object.assign(new Error("Connexion Strava expirée — reconnecte-toi."), { auth:true });
+    const after = Math.max(0, (s.lastSync||0) - STRAVA_LOOKBACK_S);
+    const list = await stravaPost("/strava/activities", { after });
+    if (!Array.isArray(list)) throw new Error("Réponse Strava inattendue");
     const affectedDays = new Set();
-    let count = 0;
-    for (const act of data){
-      const actDetail = await fetch(STRAVA.worker+"/strava/activity", { method:"POST", headers:{"content-type":"application/json"},
-        body: JSON.stringify({ access_token: s.access, id: act.id }) }).then(r=>r.json());
-      if (!actDetail.id) continue;
-      const iso = act.start_date_local.slice(0,10);
-      db.workouts[String(act.id)] = {
-        date: iso, debut: act.start_date_local.slice(11,16), type: act.sport_type,
-        nom: act.name, duree_min: Math.round(actDetail.moving_time/60),
-        distance_km: r1(actDetail.distance/1000), denivele_m: Math.round(actDetail.total_elevation_gain||0),
-        kcal: actDetail.calories||0, fc_moy: actDetail.average_heartrate||null, fc_max: actDetail.max_heartrate||null,
-        relative_effort: actDetail.suffer_score||null, rpe: actDetail.perceived_exertion||null,
-        rpeSrc: actDetail.perceived_exertion ? "strava" : null, notes:"", source:"strava"
-      };
-      affectedDays.add(iso);
-      count++;
+    let added = 0, updated = 0;
+    for (const act of list){
+      const prev = db.workouts[String(act.id)];
+      const needDetail = !prev || !prev.rpe;
+      let d = null;
+      if (needDetail){
+        try { d = await stravaPost("/strava/activity", { id: act.id }); if (!d.id) d = null; }
+        catch(e){ if (e.auth) throw e; d = null; }   // détail indisponible : on garde au moins le résumé
+      }
+      const hadRpe = prev && prev.rpe;
+      affectedDays.add(applyStravaActivity(act, d, false));
+      if (!prev) added++; else if (!hadRpe && db.workouts[String(act.id)].rpe) updated++;
     }
-    affectedDays.forEach(iso=>{
-      const prev = dayInfo(iso);
-      const manualKcalOut = prev.kcalOut||0;
-      const stravaKcalOut = kcalOutOfDay(iso);
-      db.days[iso] = { ...prev, kcalOut: Math.max(manualKcalOut, stravaKcalOut), exercice:true };
-    });
+    updateDaysFromWorkouts(affectedDays);
     let suggestIntra = null;
     for (const iso of affectedDays){
-      const dayWorkouts = workoutsOfDay(iso);
-      const longActivity = dayWorkouts.find(w=>w.duree_min > 75);
-      if (longActivity && !mealsOf(iso).some(m=>m.intraEffort)){
-        suggestIntra = iso;
-        break;
-      }
+      const longActivity = workoutsOfDay(iso).find(w=>w.duree_min > 75);
+      if (added && longActivity && !mealsOf(iso).some(m=>m.intraEffort)){ suggestIntra = iso; break; }
     }
     s.lastSync = Math.floor(Date.now()/1000);
     save();
-    if (manual) toast(count ? count+" séance(s) importée(s) ✓" : "Aucune nouvelle séance");
-    if (suggestIntra){ toast("Tu as pris quelque chose pendant ta sortie ?"); setTimeout(()=>{ state.add.type = "intra-effort"; state.add.date = suggestIntra; openSheet("sheet-add"); }, 500); }
+    if (manual){
+      const parts = [];
+      if (added) parts.push(added+" séance(s) importée(s)");
+      if (updated) parts.push(updated+" RPE mis à jour");
+      toast(parts.length ? parts.join(", ")+" ✓" : "Rien de nouveau sur Strava");
+    }
+    if (suggestIntra){ toast("Tu as pris quelque chose pendant ta sortie ?"); setTimeout(()=>{ openAddMeal(suggestIntra); state.add.type = "intra-effort"; document.querySelectorAll("#add-type-chips .chip").forEach(c=>c.classList.toggle("on", c.dataset.t==="intra-effort")); }, 500); }
     refresh();
     if (state.page==="settings") renderSettings();
-  } catch(e){ if (manual) toast("Sync Strava échouée : "+(e.message||e), true); }
+    if (state.page==="training") renderTraining();
+  } catch(e){
+    if (e.auth){ disconnectStrava(); if (manual) toast(e.message, true); }
+    else if (manual) toast("Sync Strava échouée : "+(e.message||e), true);
+  } finally { stravaSyncing = false; }
+}
+/* Resynchronise UNE séance (ex. RPE modifié dans Strava après l'import). */
+async function resyncWorkout(id){
+  if (!db.settings.strava) return toast("Strava n'est pas connecté", true);
+  const w = db.workouts[String(id)]; if (!w) return;
+  try {
+    if (!(await stravaEnsureToken())) throw Object.assign(new Error("Connexion Strava expirée — reconnecte-toi."), { auth:true });
+    const d = await stravaPost("/strava/activity", { id: String(id) });
+    if (!d.id) throw new Error("Séance introuvable sur Strava");
+    const iso = applyStravaActivity(d, d, true);
+    updateDaysFromWorkouts([iso]);
+    save();
+    const nw = db.workouts[String(id)];
+    toast(d.perceived_exertion ? "RPE "+nw.rpe+" récupéré depuis Strava ✓" : "Séance mise à jour — pas de RPE dans Strava");
+    closeSheets();
+    refresh();
+    if (state.page==="training") renderTraining();
+  } catch(e){
+    if (e.auth) disconnectStrava();
+    toast(e.message||String(e), true);
+  }
 }
 function renderStravaRow(){
   const s = db.settings.strava, el = $("strava-row");
@@ -2642,12 +2713,9 @@ function addSuggestionAsMeal(idx, nom, kcal, prot, gluc, lip){
   document.querySelectorAll("#add-type-chips .chip").forEach(c=>c.classList.toggle("on", c.dataset.t===state.add.type));
   renderAddFavorites();
   openSheet("sheet-ai");
-  $("ai-title").textContent = nom;
-  $("ai-photo-preview").style.display = "none";
-  $("ai-describe").style.display = "none";
-  $("ai-photo-context").style.display = "none";
-  $("ai-result").style.display = "block";
-  $("ai-result").innerHTML = `<div class="spread" style="margin-bottom:12px"><h2 style="margin:0">Résumé</h2><button class="btn ghost" style="width:auto;font-size:12px" onclick="editMealManually()">Modifier</button></div><div style="font-size:12px;margin-bottom:12px"><div>${nom}</div><div class="tiny">${kcal} kcal · P ${prot}g · G ${gluc}g · L ${lip}g</div></div><button class="btn" onclick="saveMeal()" style="width:100%">Ajouter ce repas</button>`;
+  resetAISheet();
+  $("ai-title").textContent = "Suggestion du coach";
+  renderAIResult();
 }
 function renderCoachWidget(){
   const ctx = buildCoachContext();
@@ -2690,7 +2758,7 @@ function renderSettings(){
   $("p-sexe").value = p.sexe; $("p-age").value = p.age; $("p-taille").value = p.taille;
   $("p-poids").value = p.poids; $("p-act").value = String(p.act); $("p-obj").value = String(p.obj);
   $("s-apikey").value = db.settings.apiKey||"";
-  $("s-model").value = db.settings.model||"claude-sonnet-4-5";
+  $("s-model").value = db.settings.model||MODEL_DEFAULT;
   $("app-version").textContent = "v"+APP_VERSION;
   $("footer-version").textContent = "v"+APP_VERSION;
   updateGoalPreview();
@@ -2842,6 +2910,11 @@ if ("serviceWorker" in navigator && location.protocol === "https:"){
     location.reload();
   });
 }
+document.addEventListener("visibilitychange", ()=>{
+  if (document.visibilityState !== "visible") return;
+  const s = db.settings.strava;
+  if (s && Date.now()/1000 - (s.lastSync||0) > 10*60) syncStrava(false);
+});
 (async ()=>{
   const handled = await handleOAuthCallback();
   if (!handled && db.settings.withings) await syncWithings(false);

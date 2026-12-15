@@ -44,6 +44,10 @@ https://vitrolbh.github.io/Assiette/
 - `fetch` direct vers `https://api.anthropic.com/v1/messages` avec les en-têtes
   `x-api-key`, `anthropic-version: 2023-06-01` et
   `anthropic-dangerous-direct-browser-access: true` (requis en navigateur).
+- Tous les appels passent par `claudeRequest()` (modèles : `MODEL_DEFAULT` = Sonnet 5.5,
+  `MODEL_FAST` = Haiku 5.5 ; `MODEL_MIGRATE` convertit les anciens identifiants retirés).
+  Les modèles 5.5 réfléchissent toujours : régler `effort` et garder un `max_tokens` large,
+  lire les blocs `type:"text"` (jamais `content[0]`), gérer `stop_reason:"refusal"`.
 - Le modèle répond en JSON strict (plat, ingrédients, total, confiance, questions[]) —
   voir `SYS_PROMPT`. La conversation est conservée dans `state.add.convo` pour les
   tours de clarification.
