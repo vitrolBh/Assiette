@@ -1599,7 +1599,8 @@ function openRPESelector(date, id){
   $("rpe-selector-values").innerHTML = Array.from({length:10},(_, i)=>{
     const val = i+1;
     const lbl = labels[val] || "";
-    return `<button class="chip${w.rpe===val?" on":""}" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1;padding:8px 4px;border:1px solid var(--grid);border-radius:8px;background:var(--surface);cursor:pointer;transition:all .2s">${val}${lbl?'<br><span style="font-size:11px;color:var(--muted)">'+lbl+'</span>':""}</button>`;
+    const on = w.rpe===val;
+    return `<button class="chip${on?" on":""}" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1;padding:8px 4px;border-radius:8px;cursor:pointer;transition:all .2s;${on?"":"border:1px solid var(--grid);background:var(--surface)"}">${val}${lbl?'<br><span style="font-size:11px;color:'+(on?"inherit":"var(--muted)")+'">'+lbl+'</span>':""}</button>`;
   }).join("");
   $("rpe-selector-src").textContent = w.rpe ? `RPE actuel : ${w.rpe} (${w.rpeSrc==="app"?"saisi dans l'app":"importé de Strava"})` : "Pas encore de RPE pour cette séance.";
   $("rpe-resync-btn").style.display = (db.settings.strava && w.source==="strava") ? "" : "none";

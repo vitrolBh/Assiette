@@ -22,21 +22,33 @@ https://vitrolbh.github.io/Assiette/
 {
   settings: { apiKey, model, goals: { mode: "manual"|"profile"|"default",
               manual:{kcal,prot,gluc,lip}, profile:{sexe,age,taille,poids,act,obj} },
-              withings: null | {access,refresh,expiresAt,userid,lastSync} },
+              withings: null | {access,refresh,expiresAt,userid,lastSync},
+              strava:   null | {access,refresh,expiresAt,athleteId,lastSync} },
   meals: [ { id, date:"YYYY-MM-DD", time:"HH:MM", type, source, name,
              kcal, prot, gluc, lip, ingredients[], thumb } ],
   days:  { "YYYY-MM-DD": { poids, poidsSrc:"manuel"|"withings", pas, kcalOut, exercice } },
-  favorites: [ { id, name, kcal, prot, gluc, lip, ingredients[], thumb } ]
+  favorites: [ { id, name, kcal, prot, gluc, lip, ingredients[], thumb } ],
+  workouts:  { "<id Strava>": { id, date, debut, type, nom, duree_min, distance_km, denivele_m,
+               kcal, fc_moy, fc_max, relative_effort, rpe, rpeSrc:"strava"|"app"|null,
+               notes, source:"strava", syncedAt } },
+  plan:      { "<semaine ISO>": { aucunPlan, source, seances[] } }
 }
 ```
+(Détail complet des modules Entraînement / Coach : `ENTRAINEMENT.md`, `COACH.md`.)
 
 - Les données ne quittent JAMAIS l'appareil, sauf : appels à l'API Anthropic (analyse
-  repas) et échange de tokens OAuth avec le Worker Cloudflare `assiette-withings`
-  (voir `WITHINGS.md`) — le Worker ne stocke rien, les tokens restent en localStorage.
-- Ne jamais logger ni exposer `settings.apiKey` ni les tokens Withings. Ne rien envoyer
+  repas) et échange de tokens OAuth / relais d'API avec le Worker Cloudflare
+  `assiette-withings` pour Withings et Strava (voir `WITHINGS.md`) — le Worker ne stocke
+  rien, les tokens restent en localStorage.
+- Ne jamais logger ni exposer `settings.apiKey` ni les tokens Withings / Strava. Ne rien envoyer
   vers d'autres serveurs.
 - `days[d].poidsSrc` distingue une pesée saisie à la main ("manuel", prioritaire, jamais
   écrasée par une sync) d'une pesée importée automatiquement ("withings").
+- Même logique pour `workouts[id].rpeSrc` : un RPE saisi dans l'app ("app") n'est pas
+  écrasé par la sync auto ; seul « Récupérer le RPE depuis Strava » (resync d'une séance) le force.
+- Sync Strava : relit toujours les 7 derniers jours (`STRAVA_LOOKBACK_S`) et ne redemande le
+  détail que pour les séances nouvelles ou sans RPE. Ne déconnecter Strava que sur une vraie
+  erreur d'autorisation (pas sur un quota 429 ou une erreur réseau).
 - Si le schéma évolue : écrire une migration depuis `assiette_v1` (ne pas perdre les données).
 
 ## API Claude (analyse des repas)
@@ -74,5 +86,7 @@ https://vitrolbh.github.io/Assiette/
 - ✅ Repas favoris (réajout en 1 tap depuis la feuille d'ajout).
 - ✅ Sync Withings automatique du poids (OAuth + relais Cloudflare Worker —
   voir `WITHINGS.md` pour l'architecture complète).
-- Import export Apple Santé / Strava pour pas et calories dépensées.
+- ✅ Sync Strava (séances, calories dépensées, RPE) — voir `ENTRAINEMENT.md`.
+- ✅ Saisie repas sur un seul écran : texte + caméra + photothèque + dictée.
+- Import Apple Santé pour les pas.
 - Rappels, scan code-barres (OpenFoodFacts) : à discuter.
