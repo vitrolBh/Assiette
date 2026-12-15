@@ -697,9 +697,11 @@ nav.tabs svg { width:22px; height:22px; }
   </div>
   <div id="plan-edit" style="display:none">
     <div class="tiny" style="color:var(--ink2);margin-bottom:12px">Importer le plan de cette semaine</div>
-    <input type="file" id="plan-photo-input" accept="image/*,application/pdf" style="margin-bottom:12px">
-    <div class="tiny" style="margin-bottom:12px">Capture d'écran, photo ou PDF du plan.</div>
-    <button class="btn" onclick="analyzePlanPhoto()" id="plan-analyze-btn">Analyser la capture</button>
+    <input type="file" id="plan-photo-input" accept="image/*,application/pdf" multiple hidden>
+    <div id="plan-files" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <button class="btn sec" onclick="$('plan-photo-input').value='';$('plan-photo-input').click()" id="plan-add-btn" style="margin-bottom:6px">＋ Ajouter une capture</button>
+    <div class="tiny" style="margin-bottom:12px">Jusqu'à 5 captures d'écran, photos ou PDF — Claude les lit ensemble comme un seul plan.</div>
+    <button class="btn" onclick="analyzePlanPhoto()" id="plan-analyze-btn" disabled>Analyser le plan</button>
     <button class="btn sec" onclick="setPlanEmpty()">Pas de plan cette semaine</button>
     <div id="plan-loading" class="thinking" style="display:none;margin-top:12px"><div class="spin"></div><div class="small">Analyse en cours…</div></div>
     <div id="plan-error" style="display:none;margin-top:12px;padding:10px;background:var(--page);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
@@ -726,7 +728,7 @@ nav.tabs svg { width:22px; height:22px; }
 <script>
 "use strict";
 /* ================= Application ================= */
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.9.0";
 /* ================= État & stockage ================= */
 const LS_KEY = "assiette_v1";
 /* Modèles Claude : Sonnet 4.5 / Opus 4.1 sont retirés, Haiku 4.5 est remplacé par Haiku 5.5. */
@@ -1305,13 +1307,49 @@ function getCurrentWeekISO(){
   const weekNum = Math.ceil((dayOfYear + new Date(d.getFullYear(), 0, 1).getDay()) / 7);
   return `${d.getFullYear()}-W${String(weekNum).padStart(2,"0")}`;
 }
-let state_plan = { week:null, seances:[], mode:"edit" };
+let state_plan = { week:null, seances:[], mode:"edit", files:[] };
+const PLAN_MAX_FILES = 5;
+/* Chaque fichier choisi est préparé tout de suite : { name, block (pour l'API), thumb } */
+async function preparePlanFile(file){
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)){
+    return { name:file.name, thumb:null,
+      block:{ type:"document", source:{ type:"base64", media_type:"application/pdf", data: await fileToBase64(file) } } };
+  }
+  // Ré-encode en JPEG (gère PNG, HEIC iPhone, grandes captures) — plus grand que pour un repas : il y a du texte à lire.
+  const { dataUrl, thumb } = await resizeImage(file, 2000, .9);
+  return { name:file.name, thumb,
+    block:{ type:"image", source:{ type:"base64", media_type:"image/jpeg", data: dataUrl.split(",")[1] } } };
+}
+function renderPlanFiles(){
+  const f = state_plan.files;
+  $("plan-files").innerHTML = f.map((x,i)=>`
+    <div style="position:relative;width:72px;height:72px;border:1px solid var(--grid);border-radius:10px;overflow:hidden;background:var(--page);display:flex;align-items:center;justify-content:center">
+      ${x.thumb ? `<img src="${x.thumb}" alt="Capture ${i+1}" style="width:100%;height:100%;object-fit:cover">` : `<span class="tiny">PDF</span>`}
+      <span class="tiny" style="position:absolute;left:4px;bottom:2px;background:var(--surface);border-radius:6px;padding:0 4px">${i+1}</span>
+      <button onclick="removePlanFile(${i})" aria-label="Retirer la capture ${i+1}" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:var(--surface);color:var(--ink);font-size:12px;line-height:1">✕</button>
+    </div>`).join("");
+  $("plan-analyze-btn").disabled = !f.length;
+  $("plan-analyze-btn").textContent = f.length > 1 ? `Analyser les ${f.length} captures` : "Analyser le plan";
+  $("plan-add-btn").style.display = f.length >= PLAN_MAX_FILES ? "none" : "";
+}
+function removePlanFile(i){ state_plan.files.splice(i,1); renderPlanFiles(); }
+$("plan-photo-input").addEventListener("change", async e=>{
+  const picked = Array.from(e.target.files||[]);
+  const room = PLAN_MAX_FILES - state_plan.files.length;
+  if (picked.length > room) toast(`Maximum ${PLAN_MAX_FILES} captures`, true);
+  for (const f of picked.slice(0, room)){
+    try { state_plan.files.push(await preparePlanFile(f)); }
+    catch(err){ toast((f.name||"Fichier")+" : "+(err.message||"illisible"), true); }
+  }
+  renderPlanFiles();
+});
 function openPlanSheet(){
   state_plan.week = getCurrentWeekISO();
   const existing = db.plan[state_plan.week];
   if (existing && existing.aucunPlan){ state_plan.mode = "edit"; $("plan-edit").style.display = "block"; $("plan-view").style.display = "none"; }
   else if (existing && existing.seances){ state_plan.seances = existing.seances.slice(); state_plan.mode = "view"; renderPlanSeances(); $("plan-view").style.display = "block"; $("plan-edit").style.display = "none"; }
   else { state_plan.seances = []; state_plan.mode = "edit"; $("plan-edit").style.display = "block"; $("plan-view").style.display = "none"; }
+  state_plan.files = []; renderPlanFiles();
   $("plan-error").style.display = "none"; $("plan-loading").style.display = "none";
   openSheet("sheet-plan");
 }
@@ -1338,21 +1376,21 @@ function fileToBase64(file){
   });
 }
 async function analyzePlanPhoto(){
-  const file = $("plan-photo-input").files[0];
-  if (!file){ toast("Choisis une image d'abord", true); return; }
+  const files = state_plan.files;
+  if (!files.length){ toast("Ajoute au moins une capture", true); return; }
   if (!db.settings.apiKey) return needKey();
   $("plan-loading").style.display = "flex"; $("plan-error").style.display = "none"; $("plan-analyze-btn").disabled = true;
   try {
-    let block;
-    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)){
-      block = { type:"document", source:{ type:"base64", media_type:"application/pdf", data: await fileToBase64(file) } };
-    } else {
-      // Ré-encode en JPEG (gère PNG, HEIC iPhone, grandes captures) — plus grand que pour un repas : il y a du texte à lire.
-      const { dataUrl } = await resizeImage(file, 2000, .9);
-      block = { type:"image", source:{ type:"base64", media_type:"image/jpeg", data: dataUrl.split(",")[1] } };
-    }
-    const txt = `Nous sommes le ${todayStr()} (semaine ${getCurrentWeekISO()}). Analyse ce plan d'entraînement et extrais les séances.`;
-    const resp = await callClaude([{ role:"user", content:[ block, { type:"text", text: txt } ] }], SYS_PROMPT_PLAN, 8000);
+    const content = [];
+    files.forEach((f,i)=>{
+      if (files.length > 1) content.push({ type:"text", text:`Capture ${i+1}/${files.length} :` });
+      content.push(f.block);
+    });
+    const multi = files.length > 1
+      ? ` Les ${files.length} captures font partie du même plan (souvent la suite l'une de l'autre) : fusionne-les en une seule liste, sans doublon.`
+      : "";
+    content.push({ type:"text", text:`Nous sommes le ${todayStr()} (semaine ${getCurrentWeekISO()}).${multi} Analyse ce plan d'entraînement et extrais les séances.` });
+    const resp = await callClaude([{ role:"user", content }], SYS_PROMPT_PLAN, 8000);
     const plan = parseJSON(resp);
     state_plan.week = plan.semaine || getCurrentWeekISO();
     state_plan.seances = Array.isArray(plan.seances) ? plan.seances : [];
@@ -1360,7 +1398,7 @@ async function analyzePlanPhoto(){
     renderPlanSeances();
     $("plan-view").style.display = "block"; $("plan-edit").style.display = "none";
   } catch(err){ $("plan-error").textContent = err.message||String(err); $("plan-error").style.display = "block"; }
-  $("plan-loading").style.display = "none"; $("plan-analyze-btn").disabled = false;
+  $("plan-loading").style.display = "none"; $("plan-analyze-btn").disabled = !state_plan.files.length;
 }
 function setPlanEmpty(){ db.plan[state_plan.week] = {aucunPlan:true, source:"app"}; save(); closeSheets(); toast("Pas de plan cette semaine ✓"); if (state.page==="training") renderTraining(); }
 function savePlan(){ db.plan[state_plan.week] = {aucunPlan:false, source:"app", seances:state_plan.seances}; save(); closeSheets(); toast("Plan enregistré ✓"); if (state.page==="training") renderTraining(); }
@@ -1948,7 +1986,7 @@ const SYS_PROMPT_COACH = `Tu es un coach sportif rigoureux qui accompagne Ben da
 Réponds en JSON strict au format exact :
 {"resume":"2-3 phrases sur l'état général","observations":[{"constat":"...","donnees":"les chiffres qui l'appuient","confiance":"faible|moyenne|bonne"}],"hypotheses":[{"piste":"...","test":"ce qu'il pourrait observer/essayer 2 semaines"}],"actions":[{"quoi":"...","pourquoi":"..."}],"vigilance":["signaux à surveiller"]}`;
 
-const SYS_PROMPT_PLAN = `Tu es un coach en entraînement sportif. On te donne une capture d'écran d'un plan d'entraînement (par ex. Campus Coach).
+const SYS_PROMPT_PLAN = `Tu es un coach en entraînement sportif. On te donne une ou plusieurs captures d'écran d'un plan d'entraînement (par ex. Campus Coach).
 Extrais les séances de la semaine en cours. Pour chaque séance, identifie : date (YYYY-MM-DD), type d'entraînement, description courte, durée en minutes, intensité.
 Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format exact :
 {"semaine":"YYYY-Www","seances":[{"jour":"YYYY-MM-DD","type":"...","description":"...","duree_min":0,"intensite":"facile|modere|dur|tres_dur"}]}
