@@ -1,5 +1,6 @@
-const CACHE = "assiette-v22";
-const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const CACHE = "assiette-v23";
+const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
+  "icons/ai.svg", "icons/arrow-left.svg", "icons/calendar.svg", "icons/caret-down.svg", "icons/chevron-right.svg", "icons/home.svg", "icons/plus.svg", "icons/settings.svg", "icons/timer.svg", "icons/trending-up.svg", "fonts/manrope-latin.woff2", "img/bg-light.webp", "img/bg-dark.webp"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
 });

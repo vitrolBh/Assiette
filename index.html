@@ -2,100 +2,171 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Assiette — suivi des macros</title>
 <meta name="description" content="Suivi personnel des calories et macronutriments, avec analyse de repas par IA.">
-<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ebeef3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2b2656" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Assiette">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* ---------- Tokens ---------- */
+@font-face { font-family:"Manrope"; src:url("fonts/manrope-latin.woff2") format("woff2"); font-weight:200 800; font-display:swap; }
 :root {
   color-scheme: light;
-  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
-  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
-  --prot:#2a78d6; --gluc:#eb6834; --lip:#1baf7a;
-  --good:#0ca30c; --goodtext:#006300; --warn:#fab219; --serious:#ec835a; --critical:#d03b3b;
-  --accent:#2a78d6;
+  /* fonds */
+  --bg-img:url("img/bg-light.webp"); --page:#e6edf4; --surface:#f7f9fc; --sheet:#edf2f8;
+  --glass:rgba(255,255,255,.34); --glass-edge:rgba(255,255,255,.85); --glass-bar:rgba(238,243,249,.72);
+  --inset:rgba(255,255,255,.45);
+  /* textes */
+  --title:#4e4a66; --ink:#36334b; --ink2:#524e65; --muted:#575466;
+  /* traits */
+  --outline:#6f6e76; --grid:rgba(110,109,125,.24); --axis:rgba(110,109,125,.5); --ring:rgba(110,109,125,.2);
+  /* actions */
+  --accent:#4055a3; --btn:#5870c5; --btn-on:#ffffff; --btn-edge:transparent; --sel:#5870c5; --sel-edge:#5870c5; --focus:#36334b; --field-focus:rgba(88,112,197,.08);
+  /* séries */
+  --prot:#2a78d6; --gluc:#d9531e; --lip:#0f8f62;
+  /* états */
+  --good:#0ca30c; --goodtext:#006300; --warn:#fab219; --serious:#ec835a; --critical:#b3200f; --danger:#b3200f;
+  /* étiquettes de sources */
+  --tag-strava:#943900; --tag-strava-bg:rgba(226,147,97,.2); --tag-withings:#404e50; --tag-withings-bg:rgba(97,200,226,.2);
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page:#0d0d0d; --surface:#1a1a19; --ink:#ffffff; --ink2:#c3c2b7; --muted:#898781;
-    --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
-    --prot:#3987e5; --gluc:#d95926; --lip:#199e70;
-    --goodtext:#0ca30c; --accent:#3987e5;
+    --bg-img:url("img/bg-dark.webp"); --page:#232444; --surface:#2a2d4c; --sheet:#232544;
+    --glass:rgba(25,28,37,.42); --glass-edge:rgba(231,230,237,.32); --glass-bar:rgba(25,28,48,.78);
+    --inset:rgba(25,28,37,.35);
+    --title:#e7e6ed; --ink:#e7e6ed; --ink2:#e0dfe8; --muted:#d3d1de;
+    --outline:#c9c8d4; --grid:rgba(231,230,237,.2); --axis:rgba(231,230,237,.45); --ring:rgba(231,230,237,.18);
+    --accent:#c3cffa; --btn:#01293a; --btn-on:#fefdff; --btn-edge:rgba(231,230,237,.35); --sel:#01293a; --sel-edge:#c3cffa; --focus:#ffffff; --field-focus:rgba(90,110,184,.4);
+    --prot:#7db4ff; --gluc:#ff9b6b; --lip:#5fd6a8;
+    --goodtext:#8ce89a; --critical:#ffb0a6; --danger:#a81e0e;
+    --tag-strava:#ffc9a3; --tag-strava-bg:rgba(70,30,5,.55); --tag-withings:#e8f9fb; --tag-withings-bg:rgba(10,50,62,.55);
   }
 }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { background:var(--inset); scroll-padding:16px 0 calc(150px + var(--sab)); }
 html,body { margin:0; padding:0; }
 body {
-  background:var(--page); color:var(--ink);
-  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-  font-size:16px; line-height:1.45;
-  padding-bottom:calc(72px + var(--sab));
+  color:var(--ink);
+  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px; line-height:1.4;
+  padding-bottom:calc(144px + var(--sab));
   overscroll-behavior-y:contain;
 }
-button { font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer; }
-input,select,textarea { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--grid); border-radius:10px; padding:10px 12px; width:100%; }
-input:focus,select:focus,textarea:focus,button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+/* Fond : dégradé maillé de la maquette, fixe derrière toutes les pages */
+body::before { content:""; position:fixed; inset:0; height:100lvh; z-index:-1; background:var(--inset) var(--bg-img) center/100% 100% no-repeat; }
+button { font:inherit; color:inherit; background:none; border:none; padding:0; min-height:24px; min-width:24px; cursor:pointer; }
+input,select,textarea { font:inherit; color:var(--ink); background:transparent; border:1px solid var(--outline); border-radius:4px; padding:10px 12px; width:100%; }
+textarea { border-radius:8px; }
+option { background:var(--surface); color:var(--ink); }
+input[type=checkbox],input[type=range] { accent-color:var(--accent); padding:0; }
+input[type=range] { min-height:28px; border:0; }
+input[type=checkbox] { width:24px; height:24px; }
+::placeholder { color:var(--muted); opacity:1; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+h1:focus,.sheet:focus { outline:none; }
 h1,h2,h3 { margin:0; }
 .num { font-variant-numeric:tabular-nums; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-/* ---------- Layout ---------- */
-.page { display:none; max-width:560px; margin:0 auto; padding:calc(14px + var(--sat)) 16px 16px; }
+/* ---------- Mise en page ---------- */
+.page { display:none; max-width:560px; margin:0 auto; padding:calc(20px + var(--sat)) 12px 16px; }
 .page.active { display:block; }
-.topbar { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px; }
-.topbar h1 { font-size:22px; font-weight:800; letter-spacing:-.02em; }
-.topbar .sub { color:var(--ink2); font-size:13px; }
-.card { background:var(--surface); border:1px solid var(--ring); border-radius:16px; padding:16px; margin-bottom:12px; }
-.card h2 { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); margin-bottom:10px; }
 .row { display:flex; align-items:center; gap:10px; }
 .spread { justify-content:space-between; }
+.stack { display:flex; flex-direction:column; gap:8px; }
 .small { font-size:13px; color:var(--ink2); }
 .tiny { font-size:12px; color:var(--muted); }
 
-/* ---------- Tab bar ---------- */
+/* ---------- Composant : en-tête de page (.topbar) ---------- */
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:20px; padding:0 12px; }
+.topbar h1 { font-size:28px; line-height:1.25; font-weight:600; letter-spacing:-.01em; color:var(--title); }
+.topbar .sub { color:var(--muted); font-size:12px; margin-top:2px; }
+.topbar.back { justify-content:flex-start; align-items:flex-start; padding:0; }
+#page-day .topbar { flex-wrap:wrap; }
+.iconbtn { flex:none; width:40px; height:40px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; color:var(--title); }
+.iconbtn:hover { background:var(--inset); }
+
+/* ---------- Composant : icône (.ic) — SVG de la maquette, teinté par la couleur du texte ---------- */
+.ic { display:inline-block; flex:none; width:24px; height:24px; background:currentColor; -webkit-mask:var(--ic) center/contain no-repeat; mask:var(--ic) center/contain no-repeat; }
+.ic-home { --ic:url("icons/home.svg"); } .ic-calendar { --ic:url("icons/calendar.svg"); } .ic-timer { --ic:url("icons/timer.svg"); }
+.ic-trending-up { --ic:url("icons/trending-up.svg"); } .ic-settings { --ic:url("icons/settings.svg"); } .ic-plus { --ic:url("icons/plus.svg"); }
+.ic-chevron-right { --ic:url("icons/chevron-right.svg"); } .ic-arrow-left { --ic:url("icons/arrow-left.svg"); }
+.ic-ai { --ic:url("icons/ai.svg"); width:18px; height:18px; }
+
+/* ---------- Composant : carte en verre (.card, .menu-card, .tile, .src) ----------
+   Pas de backdrop-filter ici : le fond est déjà un dégradé lisse, le flou serait invisible et coûteux. */
+.card,.menu-card,.tile,.src { background:var(--glass); border:1px solid var(--glass-edge); border-radius:12px; }
+.card { padding:13px 12px; margin-bottom:12px; }
+.card h2 { font-size:18px; line-height:1.4; font-weight:500; color:var(--ink); margin-bottom:10px; }
+.card h2 + .help { margin-top:-4px; }
+.help { font-size:12px; color:var(--ink2); margin:0 0 20px; }
+
+/* ---------- Composant : carte de menu (UI.menuCard) ---------- */
+.menu-card { display:flex; align-items:center; gap:8px; width:100%; padding:12px; text-align:left; }
+.menu-card:active { background:var(--inset); }
+.menu-card .body { flex:1; min-width:0; display:block; }
+.menu-card .t { display:block; font-size:22px; line-height:30px; font-weight:500; }
+.menu-card .ic { color:var(--muted); }
+.data-row { display:flex; align-items:stretch; margin-top:4px; }
+.data { display:block; min-width:0; flex:none; line-height:22px; }
+.data.grow { flex:1; }
+.data + .data { padding-left:16px; margin-left:16px; position:relative; }
+.data + .data::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:1px; background:var(--axis); }
+.data .k { display:block; font-size:16px; }
+.data .v { display:block; font-size:18px; line-height:25px; font-weight:500; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* ---------- Composant : étiquette (.tag) ---------- */
+.tag { display:inline-block; font-size:14px; line-height:22px; font-weight:500; padding:0 6px; border-radius:4px; background:var(--inset); }
+.tag + .tag { margin-left:4px; }
+.tag.strava { color:var(--tag-strava); background:var(--tag-strava-bg); }
+.tag.withings { color:var(--tag-withings); background:var(--tag-withings-bg); }
+
+/* ---------- Composant : barre d'onglets ---------- */
 nav.tabs {
-  position:fixed; bottom:0; left:0; right:0; z-index:40;
-  background:var(--surface); border-top:1px solid var(--grid);
-  display:flex; justify-content:space-around; align-items:stretch;
-  padding:6px 4px calc(6px + var(--sab));
+  position:fixed; left:4px; right:4px; bottom:calc(6px + var(--sab)); z-index:40; max-width:560px; margin:0 auto;
+  background:var(--glass-bar); border:1px solid var(--glass-edge); border-radius:16px; padding:3px;
+  -webkit-backdrop-filter:blur(22px) saturate(1.4); backdrop-filter:blur(22px) saturate(1.4);
+  display:flex;
 }
-nav.tabs button { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--muted); padding:4px 0; border-radius:10px; }
-nav.tabs button.active { color:var(--accent); font-weight:700; }
-nav.tabs svg { width:22px; height:22px; }
+nav.tabs button { flex:1; min-width:0; height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; line-height:14px; font-weight:500; color:var(--ink); border-radius:16px; }
+nav.tabs button.active { background:var(--sel); box-shadow:inset 0 0 0 1px var(--sel-edge); color:#fff; font-weight:600; }
 .fab {
-  position:fixed; right:16px; bottom:calc(84px + var(--sab)); z-index:41;
+  position:fixed; right:16px; bottom:calc(76px + var(--sab)); z-index:41;
   width:56px; height:56px; border-radius:50%;
-  background:var(--accent); color:#fff; font-size:30px; line-height:1;
+  background:var(--btn); color:var(--btn-on); border:1px solid var(--btn-edge);
   display:flex; align-items:center; justify-content:center;
   box-shadow:0 4px 14px rgba(0,0,0,.25);
 }
+.fab .ic { width:28px; height:28px; }
+body.no-fab { padding-bottom:calc(76px + var(--sab)); }
+body.no-fab .fab { display:none; }
 
-/* ---------- Ring hero ---------- */
+/* ---------- Anneau (accueil) ---------- */
 .hero { display:flex; gap:18px; align-items:center; }
 .ringwrap { position:relative; width:150px; height:150px; flex:none; }
 .ringwrap svg { width:150px; height:150px; transform:rotate(-90deg); }
 .ringcenter { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-.ringcenter .big { font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1.05; }
+.ringcenter .big { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.05; }
 .ringcenter .lbl { font-size:11px; color:var(--ink2); }
 .macros { flex:1; display:flex; flex-direction:column; gap:12px; min-width:0; }
-.macro .row1 { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; margin-bottom:4px; gap:8px; }
-.macro .name { font-weight:700; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-.macro .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+.macro .row1 { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; font-size:13px; margin-bottom:4px; gap:0 8px; }
+.macro .name { font-weight:600; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; flex:none; }
 .macro .vals { color:var(--ink2); white-space:nowrap; font-size:12px; }
 .bar { height:8px; border-radius:4px; background:var(--grid); overflow:hidden; position:relative; }
 .bar > i { display:block; height:100%; border-radius:4px; transition:width .4s ease; }
 .bar.over > i { background:var(--critical) !important; }
 
-/* ---------- Meals list ---------- */
+/* ---------- Repas ---------- */
 .meal { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--grid); }
 .meal:last-child { border-bottom:none; }
 .meal .thumb { width:44px; height:44px; border-radius:10px; background:var(--grid); flex:none; object-fit:cover; display:flex; align-items:center; justify-content:center; font-size:20px; overflow:hidden; }
@@ -103,56 +174,86 @@ nav.tabs svg { width:22px; height:22px; }
 .meal .info { flex:1; min-width:0; }
 .meal .info .t { font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .meal .info .m { font-size:12px; color:var(--ink2); }
-.meal .kcal { font-weight:700; font-size:15px; text-align:right; }
+.meal .kcal { font-weight:600; font-size:15px; text-align:right; }
 .meal .kcal span { display:block; font-size:11px; font-weight:400; color:var(--muted); }
 .empty { text-align:center; color:var(--ink2); padding:26px 10px; font-size:14px; }
 .empty .e { font-size:34px; margin-bottom:6px; }
 
-/* ---------- History strip ---------- */
+/* ---------- 7 jours ---------- */
 .days7 { display:flex; gap:6px; }
 .day7 { flex:1; border-radius:10px; padding:8px 2px; text-align:center; border:1px solid transparent; }
-.day7 .d { font-size:10px; color:var(--muted); text-transform:uppercase; }
-.day7 .n { font-size:14px; font-weight:700; }
+.day7 .d { font-size:11px; color:var(--muted); }
+.day7 .n { font-size:14px; font-weight:600; }
 .day7 .mini { height:4px; border-radius:2px; background:var(--grid); margin-top:5px; overflow:hidden; }
 .day7 .mini i { display:block; height:100%; background:var(--accent); }
-.day7.sel { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, transparent); }
+.day7.sel { border-color:var(--accent); background:var(--inset); }
 
-/* ---------- Chips, buttons ---------- */
-.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--accent); color:#fff; font-weight:700; border-radius:12px; padding:12px 16px; width:100%; }
-.btn.sec { background:transparent; color:var(--ink); border:1px solid var(--axis); }
-.btn.ghost { background:transparent; color:var(--accent); width:auto; padding:8px 10px; }
-.btn.danger { background:var(--critical); }
-.btn:disabled { opacity:.5; }
+/* ---------- Composant : boutons ---------- */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--btn); color:var(--btn-on); font-size:16px; font-weight:600; border:1px solid var(--btn-edge); border-radius:999px; padding:8px 16px; min-height:40px; width:100%; }
+.btn.sec { background:transparent; color:var(--ink); border-color:var(--outline); }
+.btn.ghost { background:transparent; border-color:transparent; color:var(--accent); width:auto; padding:8px 10px; }
+.btn.danger { background:var(--danger); color:#fff; }
+.btn:disabled { opacity:.5; cursor:default; }
+.btn + .btn:not(.ghost) { margin-top:8px; }
+.row > .btn + .btn, .row > .btn { margin-top:0; }
+
+/* ---------- Composants : puces (.chips) et sélecteur segmenté (.chips.seg) ---------- */
 .chips { display:flex; gap:8px; flex-wrap:wrap; }
-.chip { border:1px solid var(--axis); border-radius:999px; padding:7px 14px; font-size:13px; font-weight:600; color:var(--ink2); }
-.chip.on { background:var(--ink); color:var(--page); border-color:var(--ink); }
+.chip { border:1px solid var(--outline); border-radius:999px; padding:6px 14px; min-height:32px; font-size:13px; font-weight:500; color:var(--ink); }
+.chip.on { background:var(--sel); color:#fff; border-color:var(--sel-edge); font-weight:600; }
+.chips.seg { flex-wrap:nowrap; gap:0; border:1px solid var(--axis); border-radius:999px; overflow:hidden; }
+.seg .chip { flex:1 1 auto; border:0; border-radius:0; min-height:40px; padding:4px 8px; font-size:12px; line-height:1.2; text-align:center; }
+.seg .chip + .chip { border-left:1px solid var(--axis); }
+.seg .chip.on { box-shadow:inset 0 0 0 1px var(--sel-edge); }
+.seg .chip:focus-visible { outline-offset:-4px; border-radius:999px; }
+.seg .chip.on:focus-visible { outline-color:#fff; }
+.periods { margin-bottom:12px; background:var(--glass); }
+.chip-split { display:inline-flex; align-items:stretch; border:1px solid var(--outline); border-radius:999px; }
+.chip-split .chip { border:0; padding-right:4px; }
+.chip-split .x { width:32px; color:var(--muted); border-radius:999px; }
 
-/* ---------- Sheet / modal ---------- */
-.sheetbg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50; display:none; }
+/* ---------- Composant : champ à libellé flottant (.tf, fieldset + legend) ---------- */
+.field { margin-bottom:16px; }
+.field > .lbl { display:block; font-size:14px; font-weight:500; color:var(--ink); margin-bottom:8px; }
+.tf { position:relative; min-width:0; margin:0; padding:0; border:1px solid var(--outline); border-radius:4px; display:flex; align-items:center; }
+.tf legend { max-width:calc(100% - 12px); margin-left:12px; padding:0 4px; font-size:12px; line-height:18px; letter-spacing:.02em; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tf input,.tf select,.tf textarea { flex:1; min-width:0; border:0; outline:none; border-radius:4px; padding:4px 16px 12px; min-height:46px; -webkit-appearance:none; appearance:none; }
+.tf textarea { line-height:24px; font-size:15px; resize:vertical; }
+.tf .unit { padding:0 14px 8px 0; font-size:20px; font-weight:500; color:var(--accent); }
+.tf:focus-within { border:2px solid var(--accent); margin:-1px; background:var(--field-focus); }
+.tf:focus-within legend { color:var(--accent); font-weight:600; }
+.tf:has(select)::after { content:""; position:absolute; right:12px; top:7px; width:24px; height:24px; pointer-events:none; background:var(--ink2); -webkit-mask:url("icons/caret-down.svg") center/contain no-repeat; mask:url("icons/caret-down.svg") center/contain no-repeat; }
+.tf select { padding-right:40px; text-overflow:ellipsis; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+.grid4 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+.goal-fields { display:flex; flex-direction:column; gap:14px; margin-bottom:16px; }
+
+/* ---------- Composant : bloc encastré (.inset) ---------- */
+.inset { background:var(--inset); border-radius:8px; padding:10px 12px; }
+
+/* ---------- Feuilles ---------- */
+.sheetbg { position:fixed; inset:0; background:rgba(10,12,28,.5); z-index:50; display:none; }
 .sheetbg.open { display:block; }
 .sheet {
-  position:fixed; left:0; right:0; bottom:0; z-index:51;
-  background:var(--page); border-radius:20px 20px 0 0;
+  position:fixed; left:0; right:0; bottom:0; z-index:51; max-width:560px; margin:0 auto;
+  background:var(--sheet); border-top:1px solid var(--glass-edge); border-radius:20px 20px 0 0;
   max-height:92dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
-  padding:10px 16px calc(20px + var(--sab));
-  transform:translateY(105%); transition:transform .28s ease;
+  padding:0 16px calc(20px + var(--sab)); scroll-padding-bottom:24px;
+  transform:translateY(105%); visibility:hidden; transition:transform .28s ease, visibility 0s .28s;
 }
-.sheet.open { transform:translateY(0); }
-.sheet .grab { width:38px; height:4px; border-radius:2px; background:var(--axis); margin:4px auto 12px; }
-.sheet h2 { font-size:18px; font-weight:800; margin-bottom:12px; }
-.field { margin-bottom:12px; }
-.field label { display:block; font-size:13px; font-weight:600; color:var(--ink2); margin-bottom:5px; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.sheet.open { transform:translateY(0); visibility:visible; transition:transform .28s ease, visibility 0s; }
+.sheet .grab { display:flex; align-items:center; justify-content:center; width:64px; height:28px; margin:0 auto 4px; border-radius:14px; }
+.sheet .grab::before { content:""; width:38px; height:4px; border-radius:2px; background:var(--outline); }
+.sheet h2 { font-size:22px; font-weight:600; color:var(--title); margin-bottom:14px; }
 
-/* ---------- Add-meal source picker ---------- */
-.srcs { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:6px; }
-.src { background:var(--surface); border:1px solid var(--ring); border-radius:14px; padding:16px 8px; text-align:center; }
+/* ---------- Ajout repas : sources ---------- */
+.srcs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:6px; }
+.src { padding:14px 8px; text-align:center; }
 .src .e { font-size:26px; }
-.src .t { font-size:13px; font-weight:700; margin-top:6px; }
+.src .t { font-size:13px; font-weight:600; margin-top:6px; }
 .src .s { font-size:11px; color:var(--muted); }
 
-/* ---------- AI analysis ---------- */
+/* ---------- Analyse IA ---------- */
 .thinking { display:flex; align-items:center; gap:10px; padding:14px; }
 .spin { width:18px; height:18px; border:2.5px solid var(--grid); border-top-color:var(--accent); border-radius:50%; animation:sp 1s linear infinite; flex:none; }
 @keyframes sp { to { transform:rotate(360deg); } }
@@ -160,11 +261,11 @@ nav.tabs svg { width:22px; height:22px; }
 .ingr:last-child { border-bottom:0; }
 .ingr .n { flex:1; }
 .ingr .g { color:var(--ink2); white-space:nowrap; }
-.qbox { background:color-mix(in srgb, var(--warn) 12%, var(--surface)); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius:12px; padding:12px; margin:10px 0; }
+.qbox { background:color-mix(in srgb, var(--warn) 12%, var(--surface)); border:1px solid color-mix(in srgb, var(--warn) 60%, transparent); border-radius:12px; padding:12px; margin:10px 0; }
 .qbox .q { font-size:14px; font-weight:600; margin-bottom:8px; }
 .conf { font-size:12px; color:var(--ink2); display:flex; align-items:center; gap:6px; }
 
-/* ---------- Charts ---------- */
+/* ---------- Graphiques ---------- */
 .chart { width:100%; }
 .chart svg { width:100%; height:auto; display:block; }
 .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink2); margin-top:8px; }
@@ -172,38 +273,49 @@ nav.tabs svg { width:22px; height:22px; }
 .legend .sw { width:10px; height:10px; border-radius:3px; }
 .legend .swl { width:14px; height:3px; border-radius:2px; }
 .tooltip { position:fixed; z-index:60; background:var(--ink); color:var(--page); font-size:12px; border-radius:8px; padding:6px 9px; pointer-events:none; display:none; white-space:nowrap; }
-.periods { display:flex; gap:6px; margin-bottom:12px; }
-.periods .chip { flex:1; text-align:center; padding:7px 4px; }
 
-/* ---------- Stat tiles ---------- */
-.tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
-.tile { background:var(--surface); border:1px solid var(--ring); border-radius:14px; padding:12px 14px; }
-.tile .v { font-size:22px; font-weight:800; letter-spacing:-.02em; }
-.tile .l { font-size:12px; color:var(--ink2); }
+/* ---------- Tuiles ---------- */
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.tile { padding:12px; }
+.card .tiles { margin-bottom:0; }
+.card .tile { background:var(--inset); border-color:transparent; }
+.tile .v { font-size:22px; font-weight:600; letter-spacing:-.01em; }
+.tile .l { font-size:13px; color:var(--ink2); }
 .tile .d { font-size:12px; font-weight:600; }
 .up-good { color:var(--goodtext); } .down-bad { color:var(--critical); }
 
-/* ---------- Settings ---------- */
-.setrow { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--grid); gap:10px; }
+/* ---------- Réglages ---------- */
+.subpage { display:none; }
+.subpage.on { display:block; }
+#page-settings .subpage[data-sub=""] { padding:0 12px; }
+#page-settings .subpage[data-sub=""] .topbar { padding:0; }
+.setrow { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--grid); gap:4px 10px; }
+.setrow > :first-child { flex:1 1 180px; }
 .setrow:last-child { border-bottom:0; }
-.toggle { position:relative; width:48px; height:28px; flex:none; }
+.toggle { position:relative; display:block; width:48px; height:28px; flex:none; }
 .toggle input { position:absolute; opacity:0; width:100%; height:100%; margin:0; z-index:2; }
-.toggle .tr { position:absolute; inset:0; border-radius:999px; background:var(--axis); transition:.2s; }
+.toggle .tr { position:absolute; inset:0; border-radius:999px; background:var(--outline); transition:.2s; }
 .toggle .th { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
-.toggle input:checked ~ .tr { background:var(--good); }
+.toggle input:checked ~ .tr { background:var(--sel); box-shadow:0 0 0 1px var(--btn-edge); }
 .toggle input:checked ~ .th { left:23px; }
-.notice { font-size:13px; color:var(--ink2); background:var(--surface); border:1px dashed var(--axis); border-radius:12px; padding:12px; }
-.toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(96px + var(--sab)); background:var(--ink); color:var(--page); padding:10px 12px 10px 18px; border-radius:999px; font-size:14px; z-index:70; opacity:0; transition:opacity .25s; pointer-events:none; max-width:88vw; display:flex; align-items:center; gap:10px; }
-.toast.show { opacity:1; pointer-events:auto; }
-.toast.err { background:var(--critical); }
+.toggle input:focus-visible ~ .tr { outline:2px solid var(--focus); outline-offset:2px; }
+.notice { font-size:13px; color:var(--ink2); background:var(--inset); border-radius:8px; padding:12px; }
+.toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + var(--sab)); background:var(--ink); color:var(--page); padding:10px 18px; border-radius:22px; font-size:14px; z-index:70; opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s .25s; pointer-events:none; width:max-content; max-width:88vw; display:flex; align-items:center; gap:10px; }
+.toast.show { opacity:1; visibility:visible; transition:opacity .25s; pointer-events:auto; }
+.toast.err { background:var(--danger); color:#fff; }
 .toast .txt { text-align:left; }
-.toast .x { flex:none; width:24px; height:24px; border-radius:50%; display:none; align-items:center; justify-content:center; background:rgba(255,255,255,.2); font-size:14px; line-height:1; }
+.toast .x { flex:none; width:28px; height:28px; border-radius:50%; display:none; align-items:center; justify-content:center; background:rgba(255,255,255,.2); font-size:14px; line-height:1; }
 .toast.err .x { display:flex; }
-.update-banner { position:fixed; left:0; right:0; bottom:calc(72px + var(--sab)); background:var(--surface); border-top:1px solid var(--ring); padding:10px 16px; z-index:65; display:none; align-items:center; justify-content:space-between; gap:12px; font-size:14px; }
+.update-banner { position:fixed; left:4px; right:4px; max-width:560px; margin:0 auto; bottom:calc(66px + var(--sab)); background:var(--surface); border:1px solid var(--glass-edge); border-radius:16px; padding:8px 14px; z-index:65; display:none; align-items:center; justify-content:space-between; gap:12px; font-size:14px; }
 .update-banner.show { display:flex; }
-.update-banner .btn-update { color:var(--accent); font-weight:600; padding:4px 8px; }
-.update-banner .x { flex:none; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--ring); font-size:14px; }
+.update-banner .btn-update { color:var(--accent); font-weight:600; padding:6px 8px; min-height:32px; }
+.update-banner .x { flex:none; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--ring); font-size:14px; }
+@media (max-width:359px) { .data + .data { padding-left:10px; margin-left:10px; } .chips.seg { flex-direction:column; border-radius:12px; } .seg .chip + .chip { border-left:0; border-top:1px solid var(--axis); } .periods.chips.seg { flex-direction:row; border-radius:999px; } .periods .chip + .chip { border-top:0; border-left:1px solid var(--axis); } .hero { flex-wrap:wrap; justify-content:center; } .macros { flex:1 1 100%; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+@media (prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  :root { --glass:var(--surface); --glass-bar:var(--surface); --sheet:var(--page); --inset:var(--page); --glass-edge:var(--outline); }
+}
+@media (forced-colors:active) { .ic { background:CanvasText; } .chip.on,nav.tabs button.active { outline:2px solid Highlight; outline-offset:-3px; } }
 </style>
 </head>
 <body>
@@ -215,7 +327,7 @@ nav.tabs svg { width:22px; height:22px; }
       <h1>Aujourd’hui</h1>
       <div class="sub" id="home-date"></div>
     </div>
-    <button class="btn ghost" onclick="openSheet('sheet-checkin')" aria-label="Saisir poids et activité">✓ Check-in</button>
+    <button class="btn ghost" onclick="openSheet('sheet-checkin')">✓ Check-in</button>
   </div>
 
   <div class="card">
@@ -328,7 +440,7 @@ nav.tabs svg { width:22px; height:22px; }
   <div class="card">
     <h2>Objectifs et phase</h2>
     <div id="training-objectives"></div>
-    <div style="margin-top:10px"><button class="btn sec" onclick="showPage('settings')">Gérer les objectifs</button></div>
+    <div style="margin-top:10px"><button class="btn sec" onclick="showPage('settings','sport')">Gérer les objectifs</button></div>
   </div>
 </main>
 
@@ -340,92 +452,110 @@ nav.tabs svg { width:22px; height:22px; }
       <div class="sub">Poids, énergie et macros</div>
     </div>
   </div>
-  <div class="periods" id="trend-periods"></div>
+  <div class="chips seg periods" id="trend-periods" role="group" aria-label="Période"></div>
   <div class="tiles" id="trend-tiles"></div>
-  <div class="card"><h2>Poids (kg)</h2><div class="chart" id="chart-weight"></div></div>
-  <div class="card"><h2>Calories — ingérées vs dépensées</h2><div class="chart" id="chart-energy"></div></div>
-  <div class="card"><h2>Répartition des macros (g)</h2><div class="chart" id="chart-macros"></div></div>
-  <div class="card"><h2>Pas</h2><div class="chart" id="chart-steps"></div></div>
+  <div class="card"><h2>Poids (kg)</h2><div class="chart" id="chart-weight" role="img" aria-label="Graphique : Courbe du poids sur la période choisie"></div></div>
+  <div class="card"><h2>Calories — ingérées vs dépensées</h2><div class="chart" id="chart-energy" role="img" aria-label="Graphique : Calories ingérées et dépensées sur la période choisie"></div></div>
+  <div class="card"><h2>Répartition des macros (g)</h2><div class="chart" id="chart-macros" role="img" aria-label="Graphique : Répartition des macros sur la période choisie"></div></div>
+  <div class="card"><h2>Pas</h2><div class="chart" id="chart-steps" role="img" aria-label="Graphique : Nombre de pas sur la période choisie"></div></div>
 </main>
 
 <!-- ============ PAGE : RÉGLAGES ============ -->
 <main id="page-settings" class="page">
-  <div class="topbar"><div><h1>Réglages</h1><div class="sub">Objectifs, IA et données</div></div></div>
+  <!-- Accueil des réglages : cartes générées par renderSettingsMenu() -->
+  <section class="subpage on" data-sub="">
+    <div class="topbar"><div><h1 tabindex="-1">Réglages</h1><div class="sub">Objectifs, plan d’entraînement, IA et données</div></div></div>
+    <div class="stack">
+      <div class="stack" id="settings-menu"></div>
+      <div class="card" style="padding:16px;margin:0">
+        <div class="row spread" style="margin-bottom:16px"><span>Version installée</span><b class="num" style="font-weight:600;color:var(--ink2)" id="app-version"></b></div>
+        <button class="btn" onclick="checkUpdate()">Mettre à jour</button>
+      </div>
+      <div class="tiny" style="text-align:center;padding:8px">Vos données restent sur votre appareil.</div>
+    </div>
+  </section>
 
-  <div class="card">
-    <h2>Objectifs quotidiens</h2>
-    <div class="field">
-      <label>Méthode</label>
-      <div class="chips" id="goal-mode-chips">
-        <button class="chip" data-mode="manual">Mes chiffres</button>
+  <section class="subpage" data-sub="goals">
+    <div class="topbar back"><button class="iconbtn" onclick="openSettings('')" aria-label="Retour aux réglages"><span class="ic ic-arrow-left"></span></button>
+      <div><h1 tabindex="-1">Objectifs quotidiens</h1><div class="sub">Définissez vos objectifs de quantités</div></div></div>
+    <div class="card">
+      <h2>Méthode</h2>
+      <p class="help">Comment voulez-vous définir les quantités ?</p>
+      <div class="chips seg" id="goal-mode-chips" role="group" aria-label="Méthode" style="margin-bottom:24px">
+        <button class="chip" data-mode="manual">Personnaliser</button>
         <button class="chip" data-mode="profile">Calculer (profil)</button>
-        <button class="chip" data-mode="default">Standard</button>
+        <button class="chip" data-mode="default">Utiliser le standard</button>
       </div>
-    </div>
-    <div id="goal-manual" style="display:none">
-      <div class="grid4">
-        <div class="field"><label>kcal</label><input type="number" id="g-kcal" inputmode="numeric"></div>
-        <div class="field"><label>Prot. g</label><input type="number" id="g-prot" inputmode="numeric"></div>
-        <div class="field"><label>Gluc. g</label><input type="number" id="g-gluc" inputmode="numeric"></div>
-        <div class="field"><label>Lip. g</label><input type="number" id="g-lip" inputmode="numeric"></div>
+      <div id="goal-manual" style="display:none">
+        <p class="help">Entrez les valeurs personnalisées. Elles seront vos repères quotidiens. Si vous ne savez pas, utilisez le standard ou le calcul selon votre profil.</p>
+        <div class="goal-fields">
+          <fieldset class="tf"><legend>Kcalories</legend><input type="number" id="g-kcal" inputmode="numeric" aria-label="Kcalories"></fieldset>
+          <fieldset class="tf"><legend>Protéines</legend><input type="number" id="g-prot" inputmode="numeric" aria-label="Protéines, en grammes"><span class="unit" aria-hidden="true">g</span></fieldset>
+          <fieldset class="tf"><legend>Glucides</legend><input type="number" id="g-gluc" inputmode="numeric" aria-label="Glucides, en grammes"><span class="unit" aria-hidden="true">g</span></fieldset>
+          <fieldset class="tf"><legend>Lipides</legend><input type="number" id="g-lip" inputmode="numeric" aria-label="Lipides, en grammes"><span class="unit" aria-hidden="true">g</span></fieldset>
+        </div>
       </div>
-    </div>
-    <div id="goal-profile" style="display:none">
+      <div id="goal-profile" style="display:none">
+        <p class="help">Vos repères sont calculés à partir de votre profil, de votre activité et de votre objectif.</p>
       <div class="grid2">
-        <div class="field"><label>Sexe</label><select id="p-sexe"><option value="H">Homme</option><option value="F">Femme</option></select></div>
-        <div class="field"><label>Âge</label><input type="number" id="p-age" inputmode="numeric"></div>
-        <div class="field"><label>Taille (cm)</label><input type="number" id="p-taille" inputmode="numeric"></div>
-        <div class="field"><label>Poids (kg)</label><input type="number" id="p-poids" inputmode="decimal" step="0.1"></div>
+        <div class="field"><fieldset class="tf"><legend>Sexe</legend><select aria-label="Sexe" id="p-sexe"><option value="H">Homme</option><option value="F">Femme</option></select></fieldset></div>
+        <div class="field"><fieldset class="tf"><legend>Âge</legend><input aria-label="Âge" type="number" id="p-age" inputmode="numeric"></fieldset></div>
+        <div class="field"><fieldset class="tf"><legend>Taille (cm)</legend><input aria-label="Taille (cm)" type="number" id="p-taille" inputmode="numeric"></fieldset></div>
+        <div class="field"><fieldset class="tf"><legend>Poids (kg)</legend><input aria-label="Poids (kg)" type="number" id="p-poids" inputmode="decimal" step="0.1"></fieldset></div>
       </div>
-      <div class="field"><label>Activité</label>
-        <select id="p-act">
+      <div class="field"><fieldset class="tf"><legend>Activité</legend><select aria-label="Activité" id="p-act">
           <option value="1.2">Sédentaire</option>
           <option value="1.375">Légère (1–3 séances/sem.)</option>
           <option value="1.55">Modérée (3–5 séances/sem.)</option>
           <option value="1.725">Intense (6–7 séances/sem.)</option>
-        </select>
+        </select></fieldset>
       </div>
-      <div class="field"><label>Objectif</label>
-        <select id="p-obj">
+      <div class="field"><fieldset class="tf"><legend>Objectif</legend><select aria-label="Objectif" id="p-obj">
           <option value="-0.2">Perte de poids (−20 %)</option>
           <option value="0">Maintien</option>
           <option value="0.1">Prise de masse (+10 %)</option>
-        </select>
+        </select></fieldset>
       </div>
+      </div>
+      <div class="notice num" id="goal-preview" aria-live="polite" style="margin-bottom:16px"></div>
+      <button class="btn" onclick="saveGoals()">Enregistrer</button>
     </div>
-    <div class="notice num" id="goal-preview" style="margin-top:6px"></div>
-    <button class="btn" style="margin-top:12px" onclick="saveGoals()">Enregistrer les objectifs</button>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Sport & entraînement</h2>
-    <div class="field">
-      <label>Phase actuelle</label>
-      <select id="s-phase">
-        <option value="reprise">Reprise</option>
-        <option value="construction">Construction</option>
-        <option value="specifique">Spécifique</option>
-        <option value="affutage">Affûtage</option>
-        <option value="coupure">Coupure</option>
-      </select>
+  <section class="subpage" data-sub="sport">
+    <div class="topbar back"><button class="iconbtn" onclick="openSettings('')" aria-label="Retour aux réglages"><span class="ic ic-arrow-left"></span></button>
+      <div><h1 tabindex="-1">Plan d’entraînement</h1><div class="sub">Définissez votre phase, vos contraintes et votre objectif, afin que le coach et les analyses soient plus précis.</div></div></div>
+    <div class="card" style="margin-bottom:20px">
+      <h2>Phase actuelle</h2>
+      <p class="help">Où en êtes-vous dans votre plan d’entraînement ?</p>
+      <fieldset class="tf" style="margin-bottom:28px"><legend>Phase</legend>
+        <select id="s-phase" aria-label="Phase actuelle">
+          <option value="reprise">Reprise</option>
+          <option value="construction">Construction</option>
+          <option value="specifique">Spécifique</option>
+          <option value="affutage">Affûtage</option>
+          <option value="coupure">Coupure</option>
+        </select></fieldset>
+      <h2>Contraintes et précisions</h2>
+      <p class="help" id="s-contraintes-help">Entrez les contraintes ou le protocole fournis par votre coach en le copiant-collant ici.</p>
+      <textarea id="s-contraintes" rows="5" aria-label="Contraintes et précisions" aria-describedby="s-contraintes-help" style="margin-bottom:24px;padding:14px 16px;font-size:15px;line-height:24px" placeholder="Ex : protocole de reprise douce, marche-course"></textarea>
+      <button class="btn" onclick="saveSportSettings()">Enregistrer</button>
     </div>
-    <div class="field">
-      <label>Contraintes (texte libre)</label>
-      <textarea id="s-contraintes" rows="2" placeholder="Ex: protocole médical lombaires depuis 31/08/2026"></textarea>
+    <div class="card">
+      <h2>Objectif</h2>
+      <div id="s-objectifs-list"></div>
+      <button class="btn ghost" id="s-obj-add" style="width:100%" onclick="addSportObjective()"><span class="ic ic-plus"></span>Ajouter un objectif</button>
     </div>
-    <div class="field">
-      <label>Objectifs sportifs</label>
-      <div id="s-objectifs-list" style="margin-bottom:10px"></div>
-      <button class="btn sec" style="width:100%" onclick="addSportObjective()">+ Ajouter un objectif</button>
-    </div>
-    <button class="btn" style="margin-top:12px" onclick="saveSportSettings()">Enregistrer</button>
-  </div>
+  </section>
 
+  <section class="subpage" data-sub="coach">
+    <div class="topbar back"><button class="iconbtn" onclick="openSettings('')" aria-label="Retour aux réglages"><span class="ic ic-arrow-left"></span></button>
+      <div><h1 tabindex="-1">Coach nutrition</h1><div class="sub">Régime, ton et bilan du soir</div></div></div>
   <div class="card">
-    <h2>Coach nutrition</h2>
+    <h2>Préférences</h2>
     <div class="field">
-      <label>Régime</label>
-      <div class="chips" id="diet-chips" style="display:flex;gap:6px;flex-wrap:wrap">
+      <span class="lbl">Régime</span>
+      <div class="chips" role="group" aria-label="Régime" id="diet-chips">
         <button class="chip" data-diet="omnivore" onclick="setDiet('omnivore')">Omnivore</button>
         <button class="chip" data-diet="végétarien" onclick="setDiet('végétarien')">Végétarien</button>
         <button class="chip" data-diet="pescétarien" onclick="setDiet('pescétarien')">Pescétarien</button>
@@ -437,52 +567,52 @@ nav.tabs svg { width:22px; height:22px; }
       </div>
     </div>
     <div class="field">
-      <label>Allergies / aversions</label>
-      <textarea id="s-dietnotes" rows="2" placeholder="Ex: arachides, œufs, latex"></textarea>
+      <fieldset class="tf"><legend>Allergies / aversions</legend><textarea aria-label="Allergies / aversions" id="s-dietnotes" rows="2" placeholder="Ex: arachides, œufs, latex"></textarea></fieldset>
     </div>
     <div class="field">
-      <label>Ton du coach</label>
-      <div class="chips" id="ton-chips" style="display:flex;gap:6px">
+      <span class="lbl">Ton du coach</span>
+      <div class="chips seg" role="group" aria-label="Ton du coach" id="ton-chips">
         <button class="chip" data-ton="factuel" onclick="setTon('factuel')">Factuel</button>
         <button class="chip" data-ton="encourageant" onclick="setTon('encourageant')">Encourageant</button>
         <button class="chip" data-ton="cash" onclick="setTon('cash')">Cash</button>
       </div>
     </div>
     <div class="field">
-      <label>Compléments alimentaires (une par ligne)</label>
-      <textarea id="s-complements" rows="2" placeholder="Ex: Fer bisglycinate 14 mg&#10;Oméga-3 1000 mg"></textarea>
+      <fieldset class="tf"><legend>Compléments alimentaires (une par ligne)</legend><textarea aria-label="Compléments alimentaires (une par ligne)" id="s-complements" rows="2" placeholder="Ex: Fer bisglycinate 14 mg&#10;Oméga-3 1000 mg"></textarea></fieldset>
     </div>
     <div class="field">
       <label style="display:flex;align-items:center;gap:8px">
-        <input type="checkbox" id="s-coach-soir" style="width:auto">
+        <input type="checkbox" id="s-coach-soir">
         Bilan du soir automatique
       </label>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px">À la première ouverture après l'heure indiquée</div>
-      <input type="time" id="s-coach-soir-heure" style="margin-top:6px" value="21:00">
+      <div class="tiny" style="margin:4px 0 8px">À la première ouverture après l'heure indiquée</div>
+      <input type="time" id="s-coach-soir-heure" aria-label="Heure du bilan du soir" value="21:00">
     </div>
     <button class="btn" style="margin-top:12px" onclick="saveCoachSettings()">Enregistrer</button>
     <div class="tiny" style="margin-top:10px;color:var(--muted)">Suggestions générées par IA à partir de tes saisies. Ce n'est pas un avis médical ni diététique.</div>
   </div>
 
+  </section>
+
+  <section class="subpage" data-sub="ai">
+    <div class="topbar back"><button class="iconbtn" onclick="openSettings('')" aria-label="Retour aux réglages"><span class="ic ic-arrow-left"></span></button>
+      <div><h1 tabindex="-1">IA et sources</h1><div class="sub">Clé Claude, modèle et services connectés</div></div></div>
   <div class="card">
     <h2>Intelligence artificielle</h2>
     <div class="field">
-      <label>Clé API Anthropic</label>
-      <input type="password" id="s-apikey" placeholder="sk-ant-…" autocomplete="off">
+      <fieldset class="tf"><legend>Clé API Anthropic</legend><input aria-label="Clé API Anthropic" type="password" id="s-apikey" placeholder="sk-ant-…" autocomplete="off"></fieldset>
       <div class="tiny" style="margin-top:4px">Stockée uniquement sur cet appareil. Nécessaire pour l’analyse photo et la dictée.</div>
     </div>
     <div class="field">
-      <label>Modèle</label>
-      <select id="s-model">
+      <fieldset class="tf"><legend>Modèle</legend><select aria-label="Modèle" id="s-model">
         <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (recommandé)</option>
         <option value="claude-haiku-5-5">Claude Haiku 5.5 (rapide, très économique)</option>
         <option value="claude-opus-5-5">Claude Opus 5.5 (précision max)</option>
-      </select>
+      </select></fieldset>
     </div>
     <button class="btn sec" onclick="saveAI()">Enregistrer</button>
     <button class="btn ghost" style="margin-top:6px" onclick="testAI()">Tester la connexion</button>
   </div>
-
   <div class="card">
     <h2>Sources de données</h2>
     <div class="setrow">
@@ -494,17 +624,11 @@ nav.tabs svg { width:22px; height:22px; }
     <div class="setrow" id="strava-row"></div>
   </div>
 
-  <div class="card">
-    <h2>Application</h2>
-    <div class="setrow">
-      <div><div style="font-weight:600">Version installée</div><div class="tiny" id="app-version"></div></div>
-    </div>
-    <div class="setrow">
-      <div></div>
-      <button class="btn ghost" onclick="checkUpdate()">Rechercher une mise à jour</button>
-    </div>
-  </div>
+  </section>
 
+  <section class="subpage" data-sub="data">
+    <div class="topbar back"><button class="iconbtn" onclick="openSettings('')" aria-label="Retour aux réglages"><span class="ic ic-arrow-left"></span></button>
+      <div><h1 tabindex="-1">Sauvegardes</h1><div class="sub">Exporter, restaurer ou effacer vos données</div></div></div>
   <div class="card">
     <h2>Sauvegarde</h2>
     <div class="setrow">
@@ -521,33 +645,29 @@ nav.tabs svg { width:22px; height:22px; }
       <button class="btn ghost" style="color:var(--critical)" onclick="wipeData()">Effacer</button>
     </div>
   </div>
-  <div class="tiny" style="text-align:center;padding:8px">Assiette <span id="footer-version"></span> — vos données restent sur votre appareil.</div>
+
+  </section>
 </main>
 
 <!-- ============ TAB BAR ============ -->
-<nav class="tabs">
-  <button data-page="home" class="active" aria-label="Accueil">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Accueil</button>
-  <button data-page="day" aria-label="Journal">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg>Journal</button>
-  <button data-page="training" aria-label="Entraînement">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9c0-1 .895-2 2-2s2 1 2 2v6c0 1-.895 2-2 2s-2-1-2-2V9z"/><path d="M14 9c0-1 .895-2 2-2s2 1 2 2v6c0 1-.895 2-2 2s-2-1-2-2V9z"/></svg>Entraînement</button>
-  <button data-page="trends" aria-label="Tendances">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Tendances</button>
-  <button data-page="settings" aria-label="Réglages">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .33 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.33 1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1-1.47 1.6 1.6 0 0 0-1.77.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .33-1.77 1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.09a1.6 1.6 0 0 0 1.47-1 1.6 1.6 0 0 0-.33-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.33h.01a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 1 1.47 1.6 1.6 0 0 0 1.77-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.33 1.77v.01a1.6 1.6 0 0 0 1.47 1H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.47 1z"/></svg>Réglages</button>
+<nav class="tabs" aria-label="Navigation principale">
+  <button data-page="home" class="active" aria-current="page"><span class="ic ic-home" aria-hidden="true"></span>Accueil</button>
+  <button data-page="day"><span class="ic ic-calendar" aria-hidden="true"></span>Journal</button>
+  <button data-page="training"><span class="ic ic-timer" aria-hidden="true"></span>Training</button>
+  <button data-page="trends"><span class="ic ic-trending-up" aria-hidden="true"></span>Tendances</button>
+  <button data-page="settings"><span class="ic ic-settings" aria-hidden="true"></span>Réglages</button>
 </nav>
-<button class="fab" onclick="openAddMeal()" aria-label="Ajouter un repas">+</button>
+<button class="fab" onclick="openAddMeal()" aria-label="Ajouter un repas"><span class="ic ic-plus" aria-hidden="true"></span></button>
 
 <!-- ============ SHEET : AJOUT REPAS ============ -->
 <div class="sheetbg" id="sheetbg" onclick="closeSheets()"></div>
 
-<div class="sheet" id="sheet-add" role="dialog" aria-label="Ajouter un repas">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-add" role="dialog" aria-modal="true" tabindex="-1" aria-label="Ajouter un repas">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>Ajouter un repas</h2>
   <div class="field">
-    <label>Type de repas</label>
-    <div class="chips" id="add-type-chips">
+    <span class="lbl">Type de repas</span>
+    <div class="chips" role="group" aria-label="Type de repas" id="add-type-chips">
       <button class="chip" data-t="petit-déjeuner">Petit-déj</button>
       <button class="chip" data-t="déjeuner">Déjeuner</button>
       <button class="chip" data-t="dîner">Dîner</button>
@@ -556,12 +676,11 @@ nav.tabs svg { width:22px; height:22px; }
     </div>
   </div>
   <div id="add-fav-section" style="display:none;margin-bottom:14px">
-    <label style="display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:5px">★ Favoris — 1 tap pour réajouter</label>
-    <div class="chips" id="add-fav-list"></div>
+    <span class="lbl">★ Favoris — 1 tap pour réajouter</span>
+    <div class="chips" role="group" aria-label="★ Favoris — 1 tap pour réajouter" id="add-fav-list"></div>
   </div>
   <div class="field">
-    <label for="add-desc">Ton repas</label>
-    <textarea id="add-desc" rows="3" placeholder="Ex : pâtes carbonara, une tranche de pain, un verre de jus d’orange — ou juste une précision sur la photo"></textarea>
+    <fieldset class="tf"><legend>Ton repas</legend><textarea aria-label="Ton repas" id="add-desc" rows="3" placeholder="Ex : pâtes carbonara, une tranche de pain, un verre de jus d’orange — ou juste une précision sur la photo"></textarea></fieldset>
   </div>
   <div id="add-photo-preview" style="display:none;position:relative;margin-bottom:12px">
     <img style="width:100%;max-height:200px;object-fit:cover;border-radius:12px;display:block" alt="Photo du repas">
@@ -572,15 +691,15 @@ nav.tabs svg { width:22px; height:22px; }
     <button class="src" onclick="pickPhoto('library')"><div class="e">🖼️</div><div class="t">Photothèque</div></button>
     <button class="src" id="mic-btn" onclick="toggleMic()"><div class="e">🎙️</div><div class="t" id="mic-lbl">Dicter</div></button>
   </div>
-  <button class="btn" style="margin-top:8px" onclick="analyzeAdd()">Analyser avec Claude</button>
+  <button class="btn" style="margin-top:8px" onclick="analyzeAdd()"><span class="ic ic-ai" aria-hidden="true"></span>Analyser avec Claude</button>
   <button class="btn ghost" style="display:block;margin:6px auto 0" onclick="startManual()">✏️ Je connais les macros</button>
   <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
   <input type="file" id="photo-library" accept="image/*" hidden>
 </div>
 
 <!-- ============ SHEET : ANALYSE IA ============ -->
-<div class="sheet" id="sheet-ai" role="dialog" aria-label="Analyse du repas">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-ai" role="dialog" aria-modal="true" tabindex="-1" aria-label="Analyse du repas">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2 id="ai-title">Analyse du repas</h2>
   <div id="ai-photo-preview" style="display:none;margin-bottom:10px"><img style="width:100%;max-height:220px;object-fit:cover;border-radius:12px" alt="Photo du repas"></div>
   <div id="ai-loading" class="thinking" style="display:none"><div class="spin"></div><div class="small" id="ai-loading-txt">Claude analyse ton repas…</div></div>
@@ -599,18 +718,18 @@ nav.tabs svg { width:22px; height:22px; }
 </div>
 
 <!-- ============ SHEET : SAISIE MANUELLE / ÉDITION ============ -->
-<div class="sheet" id="sheet-manual" role="dialog" aria-label="Saisie manuelle">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-manual" role="dialog" aria-modal="true" tabindex="-1" aria-label="Saisie manuelle">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <div class="row spread">
     <h2 id="manual-title">Saisie manuelle</h2>
     <button class="btn ghost" style="width:auto" onclick="favoriteFromManual()">☆ Favori</button>
   </div>
-  <div class="field"><label>Nom du repas</label><input id="m-name" placeholder="Ex : Poulet riz brocolis"></div>
+  <div class="field"><fieldset class="tf"><legend>Nom du repas</legend><input aria-label="Nom du repas" id="m-name" placeholder="Ex : Poulet riz brocolis"></fieldset></div>
   <div class="grid4">
-    <div class="field"><label>kcal</label><input type="number" id="m-kcal" inputmode="numeric"></div>
-    <div class="field"><label>Prot. g</label><input type="number" id="m-prot" inputmode="decimal"></div>
-    <div class="field"><label>Gluc. g</label><input type="number" id="m-gluc" inputmode="decimal"></div>
-    <div class="field"><label>Lip. g</label><input type="number" id="m-lip" inputmode="decimal"></div>
+    <div class="field"><fieldset class="tf"><legend>kcal</legend><input aria-label="kcal" type="number" id="m-kcal" inputmode="numeric"></fieldset></div>
+    <div class="field"><fieldset class="tf"><legend>Prot. g</legend><input aria-label="Prot. g" type="number" id="m-prot" inputmode="decimal"></fieldset></div>
+    <div class="field"><fieldset class="tf"><legend>Gluc. g</legend><input aria-label="Gluc. g" type="number" id="m-gluc" inputmode="decimal"></fieldset></div>
+    <div class="field"><fieldset class="tf"><legend>Lip. g</legend><input aria-label="Lip. g" type="number" id="m-lip" inputmode="decimal"></fieldset></div>
   </div>
   <div class="tiny" style="margin-bottom:10px">Laisse « kcal » vide pour le calculer depuis les macros (4-4-9).</div>
   <button class="btn" onclick="saveManual()">Enregistrer</button>
@@ -618,23 +737,23 @@ nav.tabs svg { width:22px; height:22px; }
 </div>
 
 <!-- ============ SHEET : CHECK-IN ============ -->
-<div class="sheet" id="sheet-checkin" role="dialog" aria-label="Check-in du jour">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-checkin" role="dialog" aria-modal="true" tabindex="-1" aria-label="Check-in du jour">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>Check-in — <span id="ci-date"></span></h2>
   <div class="grid2">
-    <div class="field"><label>Poids (kg)</label><input type="number" id="ci-poids" inputmode="decimal" step="0.1" placeholder="—"></div>
-    <div class="field"><label>Pas</label><input type="number" id="ci-pas" inputmode="numeric" placeholder="—"></div>
+    <div class="field"><fieldset class="tf"><legend>Poids (kg)</legend><input aria-label="Poids (kg)" type="number" id="ci-poids" inputmode="decimal" step="0.1" placeholder="—"></fieldset></div>
+    <div class="field"><fieldset class="tf"><legend>Pas</legend><input aria-label="Pas" type="number" id="ci-pas" inputmode="numeric" placeholder="—"></fieldset></div>
   </div>
   <div class="grid2">
-    <div class="field"><label>Kcal dépensées (activité)</label><input type="number" id="ci-kcalout" inputmode="numeric" placeholder="—"></div>
-    <div class="field"><label>Exercice</label>
-      <label class="toggle" style="margin-top:8px"><input type="checkbox" id="ci-exo"><span class="tr"></span><span class="th"></span></label>
+    <div class="field"><fieldset class="tf"><legend>Kcal dépensées (activité)</legend><input aria-label="Kcal dépensées (activité)" type="number" id="ci-kcalout" inputmode="numeric" placeholder="—"></fieldset></div>
+    <div class="field"><span class="lbl">Exercice</span>
+      <label class="toggle"><input type="checkbox" id="ci-exo" aria-label="Exercice"><span class="tr"></span><span class="th"></span></label>
     </div>
   </div>
   <div class="tiny" style="margin-bottom:10px">Poids : synchronisable auto via Withings (Réglages → Sources de données). Pas &amp; kcal : visibles dans l’app Santé de l’iPhone.</div>
   <hr style="margin:16px 0;border:none;border-top:1px solid var(--grid)">
-  <div class="field"><label>Forme du jour</label>
-    <div class="chips" id="ci-forme-chips" style="display:flex;gap:8px">
+  <div class="field"><span class="lbl">Forme du jour</span>
+    <div class="chips" role="group" aria-label="Forme du jour" id="ci-forme-chips">
       <button class="chip" data-forme="1" onclick="setForme(1)">1️⃣ Épuisé</button>
       <button class="chip" data-forme="2" onclick="setForme(2)">2️⃣</button>
       <button class="chip" data-forme="3" onclick="setForme(3)">3️⃣ Normal</button>
@@ -643,8 +762,8 @@ nav.tabs svg { width:22px; height:22px; }
     </div>
     <input type="hidden" id="ci-forme">
   </div>
-  <div class="field"><label>Sommeil (heures)</label><input type="number" id="ci-sommeil" inputmode="decimal" step="0.5" min="0" placeholder="optionnel"></div>
-  <div class="field"><label style="margin-bottom:8px;display:block">Douleurs</label>
+  <div class="field"><fieldset class="tf"><legend>Sommeil (heures)</legend><input aria-label="Sommeil (heures)" type="number" id="ci-sommeil" inputmode="decimal" step="0.5" min="0" placeholder="optionnel"></fieldset></div>
+  <div class="field"><span class="lbl">Douleurs</span>
     <div id="ci-douleurs-list" style="margin-bottom:10px"></div>
     <button class="btn sec" onclick="addDouleur()">+ Ajouter une douleur</button>
   </div>
@@ -652,8 +771,8 @@ nav.tabs svg { width:22px; height:22px; }
 </div>
 
 <!-- ============ SHEET : RPE ============ -->
-<div class="sheet" id="sheet-rpe" role="dialog" aria-label="Saisie RPE">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-rpe" role="dialog" aria-modal="true" tabindex="-1" aria-label="Saisie RPE">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>RPE — <span id="rpe-selector-name"></span></h2>
   <div style="font-size:13px;color:var(--ink2);margin-bottom:12px">
     <span id="rpe-selector-date"></span> — Évalue ta perception de l'effort (1–10)
@@ -665,12 +784,12 @@ nav.tabs svg { width:22px; height:22px; }
 </div>
 
 <!-- ============ SHEET : ANALYSE ============ -->
-<div class="sheet" id="sheet-analyze" role="dialog" aria-label="Analyse de la période">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-analyze" role="dialog" aria-modal="true" tabindex="-1" aria-label="Analyse de la période">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>Analyser ma période</h2>
   <div id="analyze-selector" style="margin-bottom:14px">
-    <label style="font-size:12px;font-weight:600;color:var(--ink2);display:block;margin-bottom:8px">Durée</label>
-    <div class="chips" style="display:flex;gap:8px">
+    <span class="lbl">Durée</span>
+    <div class="chips seg" role="group" aria-label="Durée">
       <button class="chip on" data-days="7" onclick="setAnalyzeDays(7)">7 jours</button>
       <button class="chip" data-days="28" onclick="setAnalyzeDays(28)">28 jours</button>
       <button class="chip" data-days="90" onclick="setAnalyzeDays(90)">90 jours</button>
@@ -679,13 +798,13 @@ nav.tabs svg { width:22px; height:22px; }
   </div>
   <button class="btn" id="analyze-btn" onclick="doAnalyze()">Lancer l'analyse</button>
   <div id="analyze-loading" class="thinking" style="display:none;margin-top:12px"><div class="spin"></div><div class="small">Claude analyse ta période…</div></div>
-  <div id="analyze-error" style="display:none;margin-top:12px;padding:10px;background:var(--page);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
+  <div id="analyze-error" style="display:none;margin-top:12px;padding:10px;background:var(--inset);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
   <div id="analyze-result" style="display:none;margin-top:12px"></div>
 </div>
 
 <!-- ============ SHEET : PLAN ============ -->
-<div class="sheet" id="sheet-plan" role="dialog" aria-label="Plan de la semaine">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-plan" role="dialog" aria-modal="true" tabindex="-1" aria-label="Plan de la semaine">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>Plan de la semaine</h2>
   <div id="plan-view" style="display:none">
     <div class="tiny" style="color:var(--ink2);margin-bottom:12px">Semaine <span id="plan-week"></span></div>
@@ -704,20 +823,20 @@ nav.tabs svg { width:22px; height:22px; }
     <button class="btn" onclick="analyzePlanPhoto()" id="plan-analyze-btn" disabled>Analyser le plan</button>
     <button class="btn sec" onclick="setPlanEmpty()">Pas de plan cette semaine</button>
     <div id="plan-loading" class="thinking" style="display:none;margin-top:12px"><div class="spin"></div><div class="small">Analyse en cours…</div></div>
-    <div id="plan-error" style="display:none;margin-top:12px;padding:10px;background:var(--page);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
+    <div id="plan-error" style="display:none;margin-top:12px;padding:10px;background:var(--inset);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
   </div>
 </div>
 
 <!-- ============ SHEET : COACH ============ -->
-<div class="sheet" id="sheet-coach" role="dialog" aria-label="Coach nutrition">
-  <div class="grab"></div>
+<div class="sheet" id="sheet-coach" role="dialog" aria-modal="true" tabindex="-1" aria-label="Coach nutrition">
+  <button class="grab" onclick="closeSheets()" aria-label="Fermer"></button>
   <h2>Que manger maintenant ?</h2>
   <div id="coach-loading" class="thinking" style="display:none;margin-top:12px"><div class="spin"></div><div class="small">Claude propose des idées…</div></div>
-  <div id="coach-error" style="display:none;margin-top:12px;padding:10px;background:var(--page);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
+  <div id="coach-error" style="display:none;margin-top:12px;padding:10px;background:var(--inset);border-left:3px solid var(--critical);color:var(--critical);font-size:12px"></div>
   <div id="coach-result" style="display:none;margin-top:12px"></div>
 </div>
 
-<div class="toast" id="toast"><span class="txt" id="toast-txt"></span><button class="x" onclick="closeToast()" aria-label="Fermer">✕</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="txt" id="toast-txt"></span><button class="x" onclick="closeToast()" aria-label="Fermer">✕</button></div>
 <div class="tooltip" id="tooltip"></div>
 <div class="update-banner" id="update-banner">
   <span>Nouvelle version disponible</span>
@@ -728,7 +847,7 @@ nav.tabs svg { width:22px; height:22px; }
 <script>
 "use strict";
 /* ================= Application ================= */
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.10.0";
 /* ================= État & stockage ================= */
 const LS_KEY = "assiette_v1";
 /* Modèles Claude : Sonnet 4.5 / Opus 4.1 sont retirés, Haiku 4.5 est remplacé par Haiku 5.5. */
@@ -798,7 +917,7 @@ function r1(x){ return Math.round((Number(x)||0)*10)/10; }
 function r2(x){ return Math.round((Number(x)||0)*100)/100; }
 function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function toast(msg, isError){
-  const t = $("toast");
+  const t = $("toast"); t.setAttribute("role", isError?"alert":"status");
   $("toast-txt").textContent = msg;
   t.classList.toggle("err", !!isError);
   t.classList.add("show");
@@ -808,6 +927,24 @@ function toast(msg, isError){
 function closeToast(){ const t = $("toast"); clearTimeout(t._h); t.classList.remove("show"); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function cssv(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+/* ================= Composants UI réutilisables =================
+   Tout passe par ces fonctions + les classes CSS (.card, .btn, .chips.seg, .tf, .tag, .inset…). Voir DESIGN.md. */
+const UI = {
+  icon: name => `<span class="ic ic-${name}" aria-hidden="true"></span>`,
+  tag: (label, kind="") => `<span class="tag ${kind}">${esc(label)}</span>`,
+  // Une donnée « libellé / valeur ». `html` remplace la valeur texte (ex. : étiquettes).
+  data: ({ label, value, html, grow }) => `<span class="data${grow?" grow":""}"><span class="k">${esc(label)} </span><span class="v num">${html ?? esc(value)} </span></span>`,
+  menuCard: ({ title, data=[], onclick, id }) => `<button class="menu-card"${id?` id="${id}"`:""} onclick="${onclick}">
+    <span class="body"><span class="t">${esc(title)} </span>${data.length?`<span class="data-row">${data.map(UI.data).join("")}</span>`:""}</span>${UI.icon("chevron-right")}</button>`,
+  // Champ à libellé flottant : `control` est le HTML de l'input / select / textarea (sans aria-label).
+  field: (label, control, unit="") => `<fieldset class="tf"><legend>${esc(label)}</legend>${control.replace(/^\s*<(input|select|textarea)/, `<$1 aria-label="${esc(label)}${unit?", en "+esc(unit):""}"`)}${unit?`<span class="unit" aria-hidden="true">${esc(unit)}</span>`:""}</fieldset>`,
+};
+// Accessibilité : l'état sélectionné d'une puce (classe .on) est toujours annoncé via aria-pressed.
+function syncPressed(root){ root.querySelectorAll(".chip").forEach(c=>{ const v = String(c.classList.contains("on")); if (c.getAttribute("aria-pressed")!==v && !c.dataset.action) c.setAttribute("aria-pressed", v); }); }
+new MutationObserver(ms=>ms.forEach(m=>{ if (m.type==="childList" ? m.addedNodes.length : m.target.classList.contains("chip")) syncPressed(m.type==="childList" ? m.target : m.target.parentElement); }))
+  .observe(document.body, { subtree:true, childList:true, attributes:true, attributeFilter:["class"] });
+syncPressed(document);
 
 /* ================= Objectifs ================= */
 function computeGoals(){
@@ -840,16 +977,18 @@ function dayInfo(date){ return db.days[date] || {}; }
 document.querySelectorAll("nav.tabs button").forEach(b=>{
   b.addEventListener("click", ()=>showPage(b.dataset.page));
 });
-function showPage(p){
+function showPage(p, sub){
+  restoreSettings();
   state.page = p;
+  document.body.classList.toggle("no-fab", p==="settings");
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
   $("page-"+p).classList.add("active");
-  document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.toggle("active", x.dataset.page===p));
+  document.querySelectorAll("nav.tabs button").forEach(x=>{ x.classList.toggle("active", x.dataset.page===p); if (x.dataset.page===p) x.setAttribute("aria-current","page"); else x.removeAttribute("aria-current"); });
   if (p==="home") renderHome();
   if (p==="day") renderDay();
   if (p==="training") renderTraining();
   if (p==="trends") renderTrends();
-  if (p==="settings") renderSettings();
+  if (p==="settings") openSettings(sub||"", true);
   window.scrollTo(0,0);
 }
 
@@ -878,7 +1017,7 @@ function renderHome(){
     const d = addDays(date, i-6);
     const t = totalsOf(d); const pct = Math.min(100, 100*t.kcal/goals.kcal);
     const dd = new Date(d+"T12:00:00");
-    return `<button class="day7 ${d===date?"sel":""}" onclick="gotoDay('${d}')" aria-label="${fmtDate(d)}">
+    return `<button class="day7 ${d===date?"sel":""}" onclick="gotoDay('${d}')" aria-label="${fmtDate(d)}, ${r0(t.kcal)} kcal"${d===date?' aria-current="date"':""}>
       <div class="d">${JOURS[dd.getDay()]}</div><div class="n num">${dd.getDate()}</div>
       <div class="mini"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
@@ -1323,10 +1462,10 @@ async function preparePlanFile(file){
 function renderPlanFiles(){
   const f = state_plan.files;
   $("plan-files").innerHTML = f.map((x,i)=>`
-    <div style="position:relative;width:72px;height:72px;border:1px solid var(--grid);border-radius:10px;overflow:hidden;background:var(--page);display:flex;align-items:center;justify-content:center">
+    <div style="position:relative;width:72px;height:72px;border:1px solid var(--grid);border-radius:10px;overflow:hidden;background:var(--inset);display:flex;align-items:center;justify-content:center">
       ${x.thumb ? `<img src="${x.thumb}" alt="Capture ${i+1}" style="width:100%;height:100%;object-fit:cover">` : `<span class="tiny">PDF</span>`}
       <span class="tiny" style="position:absolute;left:4px;bottom:2px;background:var(--surface);border-radius:6px;padding:0 4px">${i+1}</span>
-      <button onclick="removePlanFile(${i})" aria-label="Retirer la capture ${i+1}" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:var(--surface);color:var(--ink);font-size:12px;line-height:1">✕</button>
+      <button onclick="removePlanFile(${i})" aria-label="Retirer la capture ${i+1}" style="position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;background:var(--surface);color:var(--ink);font-size:12px;line-height:1">✕</button>
     </div>`).join("");
   $("plan-analyze-btn").disabled = !f.length;
   $("plan-analyze-btn").textContent = f.length > 1 ? `Analyser les ${f.length} captures` : "Analyser le plan";
@@ -1356,13 +1495,13 @@ function openPlanSheet(){
 function renderPlanSeances(){
   $("plan-week").textContent = state_plan.week;
   $("plan-seances-list").innerHTML = state_plan.seances.map((s, idx)=>`
-    <div style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--page);border-radius:8px;margin-bottom:6px">
+    <div style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--inset);border-radius:8px;margin-bottom:6px">
       <div style="flex:1;font-size:12px">
         <div style="font-weight:600">${DOULEUR_LABELS[s.type]||s.type}</div>
         <div style="color:var(--muted);font-size:11px">${s.jour} · ${s.duree_min} min · ${s.intensite}</div>
         ${s.description?`<div style="color:var(--ink2);font-size:11px">${s.description}</div>`:""}
       </div>
-      <button class="btn ghost" onclick="removePlanSeance(${idx})" style="color:var(--critical);width:auto;padding:4px 6px;font-size:12px">✕</button>
+      <button class="btn ghost" aria-label="Retirer la séance de ${esc(s.jour)}" onclick="removePlanSeance(${idx})" style="color:var(--critical);width:auto;padding:4px 6px;font-size:12px">✕</button>
     </div>
   `).join("");
 }
@@ -1418,7 +1557,7 @@ function renderPlanFrise(days){
   const dates = Array.from({length:days},(_,i)=>addDays(todayStr(), i-days+1));
   const matched = matchPlanToWorkouts(getCurrentWeekISO());
   if (matched.length === 0) return `<div class="tiny" style="color:var(--muted);text-align:center;padding:20px">Aucun plan pour cette semaine.</div>`;
-  return matched.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:12px;background:var(--page);border-radius:8px;margin-bottom:8px">
+  return matched.map(m=>`<div style="display:flex;align-items:center;gap:8px;padding:12px;background:var(--inset);border-radius:8px;margin-bottom:8px">
     <span style="font-size:20px">${m.status}</span>
     <div style="flex:1">
       <div style="font-weight:600;font-size:13px">${m.jour} — ${m.type}</div>
@@ -1448,7 +1587,7 @@ async function doAnalyze(){
     $("analyze-loading").style.display = "none";
 
     if (analysis.redFlags){
-      $("analyze-result").innerHTML = `<div style="padding:12px;background:var(--page);border-left:3px solid var(--critical);color:var(--ink)"><div style="font-weight:600;color:var(--critical);margin-bottom:6px">⚠️ Garde-fou activé</div><div style="font-size:12px">${analysis.message}</div></div>`;
+      $("analyze-result").innerHTML = `<div style="padding:12px;background:var(--inset);border-left:3px solid var(--critical);color:var(--ink)"><div style="font-weight:600;color:var(--critical);margin-bottom:6px">⚠️ Garde-fou activé</div><div style="font-size:12px">${analysis.message}</div></div>`;
       $("analyze-result").style.display = "block";
       return;
     }
@@ -1457,7 +1596,7 @@ async function doAnalyze(){
 
     if (analysis.observations && analysis.observations.length > 0){
       html += `<div style="margin-bottom:12px"><div style="font-weight:600;font-size:13px;margin-bottom:8px">🔍 Observations</div>${analysis.observations.map(o=>`
-        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--page);border-radius:6px">
+        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--inset);border-radius:6px">
           <div style="font-weight:600;color:var(--ink)">${o.constat}</div>
           <div style="color:var(--muted);margin-top:2px;font-size:10px">Données: ${o.donnees}</div>
           <div style="color:var(--accent);margin-top:2px;font-size:10px">Confiance: ${o.confiance}</div>
@@ -1467,7 +1606,7 @@ async function doAnalyze(){
 
     if (analysis.hypotheses && analysis.hypotheses.length > 0){
       html += `<div style="margin-bottom:12px"><div style="font-weight:600;font-size:13px;margin-bottom:8px">💡 Hypothèses & tests</div>${analysis.hypotheses.map(h=>`
-        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--page);border-radius:6px">
+        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--inset);border-radius:6px">
           <div style="font-weight:600;color:var(--ink)">${h.piste}</div>
           <div style="color:var(--muted);margin-top:4px">À observer/essayer: ${h.test}</div>
         </div>
@@ -1476,7 +1615,7 @@ async function doAnalyze(){
 
     if (analysis.actions && analysis.actions.length > 0){
       html += `<div style="margin-bottom:12px"><div style="font-weight:600;font-size:13px;margin-bottom:8px">✅ Actions suggérées</div>${analysis.actions.map(a=>`
-        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--page);border-radius:6px">
+        <div style="font-size:11px;margin-bottom:8px;padding:8px;background:var(--inset);border-radius:6px">
           <div style="font-weight:600;color:var(--ink)">${a.quoi}</div>
           <div style="color:var(--muted);margin-top:2px">Pourquoi: ${a.pourquoi}</div>
         </div>
@@ -1497,6 +1636,7 @@ async function doAnalyze(){
   $("analyze-btn").disabled = false;
 }
 
+function svgText(txt, x, y){ const t = document.createElementNS("http://www.w3.org/2000/svg","text"); t.textContent = txt; t.setAttribute("x", x); t.setAttribute("y", y); t.setAttribute("style", "font-size:11px;fill:var(--muted)"); return t; }
 function renderPainFrise(days){
   const dates = Array.from({length:days},(_,i)=>addDays(todayStr(), i-days+1));
   const allZones = new Set();
@@ -1513,7 +1653,7 @@ function renderPainFrise(days){
   grad.innerHTML = `<stop offset="0%" style="stop-color:var(--good);stop-opacity:0.2"/><stop offset="100%" style="stop-color:var(--critical);stop-opacity:0.6"/>`;
   zones.forEach((zone, zidx)=>{
     const y = 20 + zidx*30;
-    svg.appendChild(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "text"), {textContent:DOULEUR_LABELS[zone]||zone, x:5, y:y+8, style:"font-size:11px;color:var(--muted)"}));
+    svg.appendChild(svgText(DOULEUR_LABELS[zone]||zone, 5, y+8));
     dates.forEach((d, didx)=>{
       const x = 50 + didx*20;
       const di = dayInfo(d);
@@ -1534,12 +1674,12 @@ function renderPainFrise(days){
         text.setAttribute("x", x);
         text.setAttribute("y", y+2);
         text.setAttribute("text-anchor", "middle");
-        text.setAttribute("style", "font-size:9px;font-weight:600;color:var(--ink);pointer-events:none");
+        text.setAttribute("style", "font-size:11px;font-weight:600;fill:var(--ink);pointer-events:none");
       }
     });
   });
   const chargeY = 20 + zones.length*30;
-  svg.appendChild(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "text"), {textContent:"Charge", x:5, y:chargeY+8, style:"font-size:11px;color:var(--muted)"}));
+  svg.appendChild(svgText("Charge", 5, chargeY+8));
   for (let w = 0; w < Math.ceil(dates.length/7); w++){
     const weekDates = getWeekDates(Math.ceil(dates.length/7)-1-w);
     const charge = weekStats(Math.ceil(dates.length/7)-1-w).charge;
@@ -1638,7 +1778,7 @@ function openRPESelector(date, id){
     const val = i+1;
     const lbl = labels[val] || "";
     const on = w.rpe===val;
-    return `<button class="chip${on?" on":""}" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1;padding:8px 4px;border-radius:8px;cursor:pointer;transition:all .2s;${on?"":"border:1px solid var(--grid);background:var(--surface)"}">${val}${lbl?'<br><span style="font-size:11px;color:'+(on?"inherit":"var(--muted)")+'">'+lbl+'</span>':""}</button>`;
+    return `<button class="chip${on?" on":""}" data-rpe="${val}" onclick="selectRPE(${val})" style="flex:1 1 17%;padding:8px 4px;border-radius:8px">${val}${lbl?'<br><span style="font-size:11px;color:'+(on?"inherit":"var(--muted)")+'">'+lbl+'</span>':""}</button>`;
   }).join("");
   $("rpe-selector-src").textContent = w.rpe ? `RPE actuel : ${w.rpe} (${w.rpeSrc==="app"?"saisi dans l'app":"importé de Strava"})` : "Pas encore de RPE pour cette séance.";
   $("rpe-resync-btn").style.display = (db.settings.strava && w.source==="strava") ? "" : "none";
@@ -1663,7 +1803,7 @@ function openMicronutrientAnalysis(){
       html += '<div style="margin-bottom:12px">';
       result.couverture.forEach(c=>{
         const levelEmoji = c.niveau === 'bien' ? '✓' : c.niveau === 'moyen' ? '–' : '✗';
-        html += `<div style="margin-bottom:8px;padding:8px;background:var(--page);border-radius:6px"><div style="font-weight:600;font-size:13px;margin-bottom:2px">${levelEmoji} ${c.famille}</div><div style="font-size:11px;color:var(--ink2)">${c.vu}</div></div>`;
+        html += `<div style="margin-bottom:8px;padding:8px;background:var(--inset);border-radius:6px"><div style="font-weight:600;font-size:13px;margin-bottom:2px">${levelEmoji} ${c.famille}</div><div style="font-size:11px;color:var(--ink2)">${c.vu}</div></div>`;
       });
       html += '</div>';
     }
@@ -1675,7 +1815,7 @@ function openMicronutrientAnalysis(){
       html += '</ul></div>';
     }
     if (result.note){
-      html += `<div style="font-size:10px;color:var(--muted);padding:8px;background:var(--page);border-radius:6px;font-style:italic">${result.note}</div>`;
+      html += `<div style="font-size:10px;color:var(--muted);padding:8px;background:var(--inset);border-radius:6px;font-style:italic">${result.note}</div>`;
     }
     $("training-micronutrients").innerHTML = html || '<div style="font-size:12px;color:var(--muted)">Pas de données suffisantes.</div>';
   }).catch(err=>{
@@ -1684,15 +1824,25 @@ function openMicronutrientAnalysis(){
 }
 
 /* ================= Sheets ================= */
+let sheetOpener = null;
 function openSheet(id){
+  if (!document.querySelector(".sheet.open")) sheetOpener = document.activeElement;
   closeSheets(true);
   $("sheetbg").classList.add("open");
   $(id).classList.add("open");
   if (id==="sheet-checkin") fillCheckin();
+  // Dialogue modal : le reste de l'app sort du parcours clavier / lecteur d'écran, le focus entre dans la feuille.
+  document.querySelectorAll("main, nav.tabs, .fab").forEach(x=>x.inert = true);
+  $(id).scrollTop = 0; $(id).focus({ preventScroll:true });
 }
 function closeSheets(keepBg){
   document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("open"));
-  if (!keepBg) $("sheetbg").classList.remove("open");
+  if (!keepBg){
+    $("sheetbg").classList.remove("open");
+    document.querySelectorAll("main, nav.tabs, .fab").forEach(x=>x.inert = false);
+    if (sheetOpener?.isConnected) sheetOpener.focus({ preventScroll:true });
+    sheetOpener = null;
+  }
   stopMic();
 }
 
@@ -1706,18 +1856,15 @@ function renderDouleursList(){
   $("ci-douleurs-list").innerHTML = state_checkin_douleurs.map((d,idx)=>`
     <div class="card" style="margin-bottom:8px">
       <div class="field">
-        <label>Zone</label>
-        <select onchange="state_checkin_douleurs[${idx}].zone=this.value">
-          ${DOULEUR_ZONES.map(z=>`<option value="${z}" ${z===d.zone?"selected":""}>${DOULEUR_LABELS[z]}</option>`).join("")}
-        </select>
+        ${UI.field("Zone", `<select onchange="state_checkin_douleurs[${idx}].zone=this.value">${DOULEUR_ZONES.map(z=>`<option value="${z}" ${z===d.zone?"selected":""}>${DOULEUR_LABELS[z]}</option>`).join("")}</select>`)}
       </div>
       <div class="field">
-        <label>Intensité: <span class="num" id="douleur-val-${idx}">${d.intensite}</span>/10</label>
-        <input type="range" min="0" max="10" value="${d.intensite}" style="width:100%" oninput="state_checkin_douleurs[${idx}].intensite=parseInt(this.value);$('douleur-val-${idx}').textContent=this.value">
+        <label class="lbl" for="douleur-range-${idx}">Intensité : <span class="num" id="douleur-val-${idx}">${d.intensite}</span>/10</label>
+        <input type="range" id="douleur-range-${idx}" min="0" max="10" value="${d.intensite}" style="width:100%" oninput="state_checkin_douleurs[${idx}].intensite=parseInt(this.value);$('douleur-val-${idx}').textContent=this.value">
       </div>
       <div class="field">
-        <label style="display:block;margin-bottom:8px">Contexte</label>
-        <div class="chips" style="display:flex;gap:6px">
+        <span class="lbl">Contexte</span>
+        <div class="chips seg" role="group" aria-label="Contexte">
           ${DOULEUR_CONTEXTES.map(c=>`<button class="chip ${c===d.contexte?"on":""}" onclick="state_checkin_douleurs[${idx}].contexte='${c}';[...this.parentElement.children].forEach(b=>b.classList.toggle('on',b.textContent==='${c}'));">${c}</button>`).join("")}
         </div>
       </div>
@@ -1784,10 +1931,7 @@ function renderAddFavorites(){
   if (!db.favorites.length){ sec.style.display = "none"; return; }
   sec.style.display = "block";
   $("add-fav-list").innerHTML = db.favorites.map(f=>`
-    <button class="chip" onclick="addMealFromFavorite('${f.id}')">
-      <span>${esc(f.name)} · <span class="num">${r0(f.kcal)}</span> kcal</span>
-      <span onclick="event.stopPropagation();removeFavorite('${f.id}')" style="margin-left:6px;color:var(--muted)" aria-label="Retirer des favoris">✕</span>
-    </button>`).join("");
+    <span class="chip-split"><button class="chip" data-action="1" onclick="addMealFromFavorite('${f.id}')">${esc(f.name)} · <span class="num">${r0(f.kcal)}</span> kcal</button><button class="x" onclick="removeFavorite('${f.id}')" aria-label="Retirer ${esc(f.name)} des favoris">✕</button></span>`).join("");
 }
 function addMealFromFavorite(id){
   const f = db.favorites.find(x=>x.id===id); if (!f) return;
@@ -2052,7 +2196,7 @@ function parseAI(text){
   j.total = j.total || j.ingredients.reduce((t,i)=>({kcal:t.kcal+(+i.kcal||0),prot_g:t.prot_g+(+i.prot_g||0),gluc_g:t.gluc_g+(+i.gluc_g||0),lip_g:t.lip_g+(+i.lip_g||0)}),{kcal:0,prot_g:0,gluc_g:0,lip_g:0});
   return j;
 }
-function needKey(){ toast("Ajoute d’abord ta clé API dans Réglages → IA"); showPage("settings"); closeSheets(); }
+function needKey(){ toast("Ajoute d’abord ta clé API dans Réglages → IA"); showPage("settings","ai"); closeSheets(); }
 function resetAISheet(){
   ["ai-photo-preview","ai-loading","ai-error","ai-result"].forEach(i=>$(i).style.display="none");
   $("ai-questions").innerHTML = "";
@@ -2115,12 +2259,12 @@ function renderAIResult(){
   $("ai-totals").innerHTML = [
     ["kcal", r0(t.kcal), "var(--ink)"], ["prot.", r0(t.prot_g)+" g", "var(--prot)"],
     ["gluc.", r0(t.gluc_g)+" g", "var(--gluc)"], ["lip.", r0(t.lip_g)+" g", "var(--lip)"]
-  ].map(([l,v,c])=>`<div><div class="num" style="font-weight:800;font-size:18px">${v}</div><div class="tiny" style="color:${c};font-weight:700">${l}</div></div>`).join("");
+  ].map(([l,v,c])=>`<div><div class="num" style="font-weight:800;font-size:18px">${v}</div><div class="tiny">${c==="var(--ink)"?"":`<span class="dot" style="background:${c}"></span> `}${l}</div></div>`).join("");
   const qs = r.questions||[];
   $("ai-questions").innerHTML = !qs.length ? "" :
     `<div class="qbox"><div class="q">Claude a besoin de précisions :</div>
      ${qs.map(q=>`<div class="small" style="margin-bottom:6px">• ${esc(q)}</div>`).join("")}
-     <input id="ai-answer" placeholder="Ta réponse…" style="margin:8px 0">
+     <input id="ai-answer" aria-label="Ta réponse" placeholder="Ta réponse…" style="margin:8px 0">
      <button class="btn sec" onclick="answerAI()">Affiner l’estimation</button></div>`;
 }
 async function answerAI(){
@@ -2209,7 +2353,7 @@ function renderTrendTiles(days){
 }
 
 /* ---------- SVG helpers ---------- */
-const CH = { w:520, h:220, pl:38, pr:8, pt:12, pb:26 };
+const CH = { w:520, h:220, pl:48, pr:8, pt:12, pb:30 };
 function scaleY(v, min, max){ return CH.pt + (CH.h-CH.pt-CH.pb) * (1 - (v-min)/((max-min)||1)); }
 function niceMax(v){
   const raw = (v||1)/3, p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -2221,7 +2365,7 @@ function chartFrame(yMin, yMax, fmt){
   for (let i=0;i<=3;i++){
     const v = yMin + (yMax-yMin)*i/3, y = scaleY(v, yMin, yMax);
     s += `<line x1="${CH.pl}" x2="${CH.w-CH.pr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>
-          <text x="${CH.pl-6}" y="${y+4}" text-anchor="end" font-size="10" fill="var(--muted)" class="num">${fmt(v)}</text>`;
+          <text x="${CH.pl-6}" y="${y+4}" text-anchor="end" font-size="15" fill="var(--muted)" class="num">${fmt(v)}</text>`;
   }
   return s;
 }
@@ -2230,7 +2374,7 @@ function xLabels(pts){
   const idxs = n<=4 ? pts.map((_,i)=>i) : [0, Math.floor(n/3), Math.floor(2*n/3), n-1];
   return [...new Set(idxs)].map(i=>{
     const last = i===n-1 && n>1, first = i===0;
-    return `<text x="${last?CH.w-CH.pr:pts[i].x}" y="${CH.h-8}" text-anchor="${last?"end":first?"start":"middle"}" font-size="10" fill="var(--muted)" class="num">${pts[i].label}</text>`;
+    return `<text x="${last?CH.w-CH.pr:pts[i].x}" y="${CH.h-8}" text-anchor="${last?"end":first?"start":"middle"}" font-size="15" fill="var(--muted)" class="num">${pts[i].label}</text>`;
   }).join("");
 }
 function emptyChart(el, msg){ el.innerHTML = `<div class="empty" style="padding:18px"><div class="e">📈</div>${msg}</div>`; }
@@ -2640,19 +2784,16 @@ function renderStravaRow(){
 let state_sport_edit = null;
 function renderSportObjectives(){
   const objs = db.settings.sport.objectifs || [];
-  $("s-objectifs-list").innerHTML = objs.map((obj, idx)=>`
-    <div style="display:flex;gap:8px;padding:8px;background:var(--page);border-radius:8px;margin-bottom:6px;align-items:flex-start">
-      <div style="flex:1;font-size:12px">
-        <div style="font-weight:600">${obj.titre}</div>
-        <div style="color:var(--muted);font-size:11px">${obj.type} · ${obj.date_cible||"—"}</div>
-        ${obj.distance_km?`<div style="color:var(--muted);font-size:11px">${obj.distance_km} km · ${obj.denivele_m||0}m</div>`:""}
+  $("s-obj-add").style.display = "";
+  $("s-objectifs-list").innerHTML = !objs.length ? `<p class="help" style="margin-bottom:12px">Vous n’avez pas d’objectif défini</p>` : objs.map((obj, idx)=>`
+    <div class="inset row" style="margin-bottom:8px">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600">${esc(obj.titre)}</div>
+        <div class="tiny">${esc(obj.type)} · ${esc(obj.date_cible||"sans date")}${obj.distance_km?` · ${esc(obj.distance_km)} km · ${esc(obj.denivele_m||0)} m D+`:""}</div>
       </div>
-      <div style="display:flex;gap:4px;flex-direction:column">
-        <button class="btn ghost" style="width:auto;padding:4px 6px;font-size:11px" onclick="editSportObjective(${idx})">✏️</button>
-        <button class="btn ghost" style="width:auto;padding:4px 6px;font-size:11px;color:var(--critical)" onclick="deleteSportObjective(${idx})">✕</button>
-      </div>
-    </div>
-  `).join("");
+      <button class="btn ghost" aria-label="Modifier ${esc(obj.titre)}" onclick="editSportObjective(${idx})">✏️</button>
+      <button class="btn ghost" style="color:var(--critical)" aria-label="Supprimer ${esc(obj.titre)}" onclick="deleteSportObjective(${idx})">✕</button>
+    </div>`).join("");
 }
 function addSportObjective(){
   state_sport_edit = { idx:null, titre:"", type:"trail", date_cible:"", distance_km:"", denivele_m:"", notes:"" };
@@ -2661,26 +2802,20 @@ function addSportObjective(){
 function editSportObjective(idx){
   const obj = idx !== null ? db.settings.sport.objectifs[idx] : { titre:"", type:"trail", date_cible:"", distance_km:"", denivele_m:"", notes:"" };
   state_sport_edit = {...obj, idx};
-  const html = `
-  <div style="display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--page);border-radius:8px">
-    <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Titre</label><input type="text" id="obj-titre" value="${obj.titre||""}" placeholder="Ex: Trail du Mont-Blanc"></div>
-    <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Type</label><select id="obj-type">
-      <option value="trail" ${obj.type==="trail"?"selected":""}>Trail</option>
-      <option value="route" ${obj.type==="route"?"selected":""}>Route</option>
-      <option value="forme" ${obj.type==="forme"?"selected":""}>Forme</option>
-      <option value="reprise" ${obj.type==="reprise"?"selected":""}>Reprise</option>
-    </select></div>
-    <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Date cible (YYYY-MM-DD)</label><input type="text" id="obj-date" value="${obj.date_cible||""}" placeholder="2026-10-15"></div>
-    <div class="grid2"><div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Distance (km)</label><input type="number" id="obj-dist" value="${obj.distance_km||""}" placeholder="50" step="0.1"></div>
-      <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">D+ (m)</label><input type="number" id="obj-elev" value="${obj.denivele_m||""}" placeholder="2500"></div></div>
-    <div><label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Notes</label><textarea id="obj-notes" rows="2" placeholder="Remarques supplémentaires">${obj.notes||""}</textarea></div>
-    <div style="display:flex;gap:8px">
-      <button class="btn" onclick="saveSportObjective()">Valider</button>
-      <button class="btn sec" onclick="renderSportObjectives()">Annuler</button>
+  const types = { trail:"Trail", route:"Route", forme:"Forme", reprise:"Reprise" };
+  $("s-obj-add").style.display = "none";
+  $("s-objectifs-list").innerHTML = `<div class="goal-fields" style="margin:8px 0 0">
+    ${UI.field("Titre", `<input type="text" id="obj-titre" value="${esc(obj.titre||"")}" placeholder="Ex : Trail du Mont-Blanc">`)}
+    ${UI.field("Type", `<select id="obj-type">${Object.entries(types).map(([v,l])=>`<option value="${v}" ${obj.type===v?"selected":""}>${l}</option>`).join("")}</select>`)}
+    ${UI.field("Date cible (AAAA-MM-JJ)", `<input type="text" id="obj-date" value="${esc(obj.date_cible||"")}" placeholder="2026-10-15">`)}
+    <div class="grid2">
+      ${UI.field("Distance", `<input type="number" id="obj-dist" value="${esc(obj.distance_km||"")}" placeholder="50" step="0.1" inputmode="decimal">`, "km")}
+      ${UI.field("D+", `<input type="number" id="obj-elev" value="${esc(obj.denivele_m||"")}" placeholder="2500" inputmode="numeric">`, "m")}
     </div>
-  </div>
-  `;
-  $("s-objectifs-list").innerHTML = html;
+    ${UI.field("Notes", `<textarea id="obj-notes" rows="2" placeholder="Remarques supplémentaires">${esc(obj.notes||"")}</textarea>`)}
+    <div class="row"><button class="btn" onclick="saveSportObjective()">Valider</button><button class="btn sec" onclick="renderSportObjectives()">Annuler</button></div>
+  </div>`;
+  $("obj-titre").focus();
 }
 function saveSportObjective(){
   const obj = {
@@ -2728,13 +2863,13 @@ function openCoachSheet(type){
       if (result.points_forts?.length) html += `<div style="margin-bottom:12px"><strong>Points forts:</strong><ul style="margin:4px 0;padding-left:20px">${result.points_forts.map(p=>`<li style="font-size:12px">${p}</li>`).join("")}</ul></div>`;
       if (result.ajustements?.length) html += `<div style="margin-bottom:12px"><strong>Ajustements:</strong><ul style="margin:4px 0;padding-left:20px">${result.ajustements.map(a=>`<li style="font-size:12px"><strong>${a.quoi}</strong> — ${a.pourquoi}</li>`).join("")}</ul></div>`;
       if (result.demain) html += `<div style="margin-bottom:12px"><strong>Demain:</strong> ${result.demain}</div>`;
-      if (result.qualite_donnees) html += `<div style="font-size:11px;color:var(--muted);padding:8px;background:var(--page);border-radius:8px">${result.qualite_donnees}</div>`;
+      if (result.qualite_donnees) html += `<div style="font-size:11px;color:var(--muted);padding:8px;background:var(--inset);border-radius:8px">${result.qualite_donnees}</div>`;
     } else {
       html = `<div style="margin-bottom:12px">${result.lecture || "—"}</div>`;
       if (result.suggestions && result.suggestions.length > 0){
         html += `<div>${result.suggestions.map((s,i)=>`<div class="card" style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;margin-bottom:4px">${s.plat}</div><div style="font-size:11px;color:var(--muted);margin-bottom:8px">${r0(s.kcal)} kcal · P ${r0(s.prot_g)}g · G ${r0(s.gluc_g)}g · L ${r0(s.lip_g)}g</div><div style="font-size:12px;margin-bottom:8px">${s.pourquoi}</div><div style="font-size:10px;color:var(--accent);margin-bottom:10px">Effort: ${s.effort}</div><button class="btn sec" style="width:100%" onclick="addSuggestionAsMeal(${i}, '${s.plat}', ${r0(s.kcal)}, ${r0(s.prot_g)}, ${r0(s.gluc_g)}, ${r0(s.lip_g)})">+ Ajouter comme repas</button></div>`).join("")}</div>`;
       }
-      if (result.a_eviter){ html += `<div style="font-size:11px;color:var(--muted);padding:10px;background:var(--page);border-radius:8px">${result.a_eviter}</div>`; }
+      if (result.a_eviter){ html += `<div style="font-size:11px;color:var(--muted);padding:10px;background:var(--inset);border-radius:8px">${result.a_eviter}</div>`; }
     }
     $("coach-result").innerHTML = html;
     $("coach-result").style.display = "block";
@@ -2781,11 +2916,42 @@ function saveCoachSettings(){
   db.settings.coachSoir = $("s-coach-soir").checked;
   const [h, m] = $("s-coach-soir-heure").value.split(':');
   db.settings.coachSoirHeure = parseInt(h) || 21;
-  save();
+  save(); snapSettings();
   toast("Paramètres coach enregistrés ✓");
   renderSettings();
 }
 
+/* Réglages = un menu + des sous-pages (.subpage[data-sub]). Quitter une sous-page sans « Enregistrer » annule ses changements. */
+let settingsSnap = null;
+const SETTINGS_DRAFT = ["goals","diet","coachTon"];
+function snapSettings(){ settingsSnap = JSON.stringify(SETTINGS_DRAFT.map(k=>db.settings[k] ?? null)); }
+function restoreSettings(){
+  if (!settingsSnap) return;
+  JSON.parse(settingsSnap).forEach((v,i)=>{ if (v===null) delete db.settings[SETTINGS_DRAFT[i]]; else db.settings[SETTINGS_DRAFT[i]] = v; });
+  settingsSnap = null;
+}
+function openSettings(sub, fromTab){
+  const from = state.settingsSub || "";
+  restoreSettings();
+  state.settingsSub = sub;
+  document.querySelectorAll("#page-settings .subpage").forEach(s=>s.classList.toggle("on", s.dataset.sub===sub));
+  if (sub) snapSettings();
+  renderSettings();
+  window.scrollTo(0,0);
+  if (!fromTab || sub) (sub ? document.querySelector("#page-settings .subpage.on h1") : $("menu-"+from))?.focus({ preventScroll:!!sub });
+}
+function renderSettingsMenu(){
+  const g = computeGoals(), s = db.settings, sp = s.sport || {}, opt = (id,v)=>[...$(id).options].find(o=>o.value===v)?.textContent || v || "—";
+  const cap = t => t ? t[0].toUpperCase()+t.slice(1) : "—";
+  const sources = [s.strava && UI.tag("Strava","strava"), s.withings && UI.tag("Withings","withings")].filter(Boolean).join("");
+  $("settings-menu").innerHTML = [
+    { sub:"goals", title:"Objectifs quotidiens", data:[ {label:"kcal",value:g.kcal}, {label:"Prot",value:g.prot}, {label:"Gluc",value:g.gluc}, {label:"Lip",value:g.lip} ] },
+    { sub:"sport", title:"Plan d’entraînement", data:[ {label:"Phase",value:opt("s-phase", sp.phase||"reprise")}, {label:"Contraintes",value:(sp.contraintes||"").split("\n")[0]||"Aucune",grow:true} ] },
+    { sub:"coach", title:"Coach nutrition", data:[ {label:"Régime",value:cap(s.diet)}, {label:"Ton",value:cap(s.coachTon)} ] },
+    { sub:"ai", title:"IA et sources", data:[ {label:"Modèle",value:opt("s-model", s.model||MODEL_DEFAULT).replace(/^Claude /,"").replace(/ \(.*/,"")}, {label:"Sources",value:"Aucune",html:sources||undefined,grow:true} ] },
+    { sub:"data", title:"Sauvegardes" },
+  ].map(c=>UI.menuCard({ ...c, id:"menu-"+c.sub, onclick:`openSettings('${c.sub}')` })).join("");
+}
 function renderSettings(){
   const g = db.settings.goals;
   document.querySelectorAll("#goal-mode-chips .chip").forEach(c=>c.classList.toggle("on", c.dataset.mode===g.mode));
@@ -2798,8 +2964,8 @@ function renderSettings(){
   $("p-poids").value = p.poids; $("p-act").value = String(p.act); $("p-obj").value = String(p.obj);
   $("s-apikey").value = db.settings.apiKey||"";
   $("s-model").value = db.settings.model||MODEL_DEFAULT;
-  $("app-version").textContent = "v"+APP_VERSION;
-  $("footer-version").textContent = "v"+APP_VERSION;
+  $("app-version").textContent = APP_VERSION;
+  renderSettingsMenu();
   updateGoalPreview();
   renderWithingsRow();
   renderStravaRow();
@@ -2831,9 +2997,9 @@ function readGoalInputs(){
 }
 function updateGoalPreview(){
   const t = computeGoals();
-  $("goal-preview").innerHTML = `Objectifs : <b>${t.kcal.toLocaleString("fr-FR")} kcal</b> — Protéines <b style="color:var(--prot)">${t.prot} g</b> · Glucides <b style="color:var(--gluc)">${t.gluc} g</b> · Lipides <b style="color:var(--lip)">${t.lip} g</b>`;
+  $("goal-preview").innerHTML = `Objectifs : <b>${t.kcal.toLocaleString("fr-FR")} kcal</b><br>` + MACRO_DEFS.map(m=>`<span style="white-space:nowrap"><span class="dot" style="background:${m.color}"></span> ${m.label} <b>${t[m.key]} g</b></span>`).join(" · ");
 }
-function saveGoals(){ readGoalInputs(); save(); toast("Objectifs enregistrés ✓"); }
+function saveGoals(){ readGoalInputs(); save(); snapSettings(); toast("Objectifs enregistrés ✓"); }
 function saveAI(){
   db.settings.apiKey = $("s-apikey").value.trim();
   db.settings.model = $("s-model").value;
@@ -2867,7 +3033,7 @@ $("json-file").addEventListener("change", e=>{
     try {
       const j = JSON.parse(rd.result);
       if (!j.meals || !j.settings) throw 0;
-      db = j; db.favorites = db.favorites || []; save(); toast("Données restaurées ✓"); showPage("home");
+      settingsSnap = null; db = j; db.favorites = db.favorites || []; save(); toast("Données restaurées ✓"); showPage("home");
     } catch { toast("Fichier invalide", true); }
   };
   rd.readAsText(f);
@@ -2893,7 +3059,7 @@ $("csv-file").addEventListener("change", e=>{
 });
 function wipeData(){
   if (!confirm("Effacer TOUTES les données locales (repas, poids, réglages) ?")) return;
-  localStorage.removeItem(LS_KEY); db = loadDB(); showPage("home"); toast("Données effacées");
+  localStorage.removeItem(LS_KEY); settingsSnap = null; db = loadDB(); showPage("home"); toast("Données effacées");
 }
 
 /* ================= Mises à jour ================= */

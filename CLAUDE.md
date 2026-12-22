@@ -14,6 +14,8 @@ https://vitrolbh.github.io/Assiette/
   incrémenter `APP_VERSION` (dans `index.html`) et la constante `CACHE`
   (dans `sw.js`) en même temps** (`assiette-v1` → `assiette-v2`, …) —
   sinon les utilisateurs gardent l'ancienne version.
+- `icons/`, `fonts/`, `img/` — SVG de la maquette, police Manrope, fonds. Tout nouveau fichier doit être
+  ajouté à `ASSETS` dans `sw.js` (sinon absent hors ligne).
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` — PWA.
 
 ## Données (localStorage, clé `assiette_v1`)
@@ -66,6 +68,9 @@ https://vitrolbh.github.io/Assiette/
 
 ## Design
 
+- **`DESIGN.md` = catalogue des composants réutilisables et règles WCAG 2.2 AA. Le lire avant toute modif d'UI**
+  et réutiliser `UI.*` / les classes existantes plutôt que des styles inline.
+- Réglages = un menu + des sous-pages : `openSettings("goals"|"sport"|"coach"|"ai"|"data")`.
 - Design tokens en variables CSS (`:root` + mode sombre via `prefers-color-scheme`).
 - Couleurs des séries : protéines `--prot` (bleu), glucides `--gluc` (orange),
   lipides `--lip` (vert). Ordre fixe, ne pas recycler ces couleurs pour autre chose.
