@@ -23,7 +23,8 @@ https://vitrolbh.github.io/Assiette/
 ```js
 {
   settings: { apiKey, model, goals: { mode: "manual"|"profile"|"default",
-              manual:{kcal,prot,gluc,lip}, profile:{sexe,age,taille,poids,act,obj} },
+              manual:{kcal,prot,gluc,lip}, profile:{sexe,age,taille,poids,act,obj},
+              ai: null | {kcal,prot,gluc,lip,explication,date,profil} },
               withings: null | {access,refresh,expiresAt,userid,lastSync},
               strava:   null | {access,refresh,expiresAt,athleteId,lastSync} },
   meals: [ { id, date:"YYYY-MM-DD", time:"HH:MM", type, source, name,
@@ -38,8 +39,8 @@ https://vitrolbh.github.io/Assiette/
 ```
 (Détail complet des modules Entraînement / Coach : `ENTRAINEMENT.md`, `COACH.md`.)
 
-- Les données ne quittent JAMAIS l'appareil, sauf : appels à l'API Anthropic (analyse
-  repas) et échange de tokens OAuth / relais d'API avec le Worker Cloudflare
+- Les données ne quittent JAMAIS l'appareil, sauf : appels à l'API Anthropic (repas, coach,
+  plan, analyses, calcul des objectifs) et échange de tokens OAuth / relais d'API avec le Worker Cloudflare
   `assiette-withings` pour Withings et Strava (voir `WITHINGS.md`) — le Worker ne stocke
   rien, les tokens restent en localStorage.
 - Ne jamais logger ni exposer `settings.apiKey` ni les tokens Withings / Strava. Ne rien envoyer
@@ -65,6 +66,10 @@ https://vitrolbh.github.io/Assiette/
 - Le modèle répond en JSON strict (plat, ingrédients, total, confiance, questions[]) —
   voir `SYS_PROMPT`. La conversation est conservée dans `state.add.convo` pour les
   tours de clarification.
+
+- Objectifs « Calculer par IA » (`mode:"profile"`) : `calcGoalsAI()` ; sans résultat `goals.ai`, repli sur la formule
+  `formulaGoals()`. Garde-fous locaux dans `parseGoalsAI()`. Toute donnée ajoutée à `buildGoalsContext()` doit être
+  annoncée dans le texte sous le bouton.
 
 ## Design
 

@@ -483,11 +483,11 @@ body.no-fab .fab { display:none; }
       <p class="help">Comment voulez-vous définir les quantités ?</p>
       <div class="chips seg" id="goal-mode-chips" role="group" aria-label="Méthode" style="margin-bottom:24px">
         <button class="chip" data-mode="manual">Personnaliser</button>
-        <button class="chip" data-mode="profile">Calculer (profil)</button>
+        <button class="chip" data-mode="profile">Calculer par IA</button>
         <button class="chip" data-mode="default">Utiliser le standard</button>
       </div>
       <div id="goal-manual" style="display:none">
-        <p class="help">Entrez les valeurs personnalisées. Elles seront vos repères quotidiens. Si vous ne savez pas, utilisez le standard ou le calcul selon votre profil.</p>
+        <p class="help">Entrez les valeurs personnalisées. Elles seront vos repères quotidiens. Si vous ne savez pas, utilisez le standard ou le calcul par IA.</p>
         <div class="goal-fields">
           <fieldset class="tf"><legend>Kcalories</legend><input type="number" id="g-kcal" inputmode="numeric" aria-label="Kcalories"></fieldset>
           <fieldset class="tf"><legend>Protéines</legend><input type="number" id="g-prot" inputmode="numeric" aria-label="Protéines, en grammes"><span class="unit" aria-hidden="true">g</span></fieldset>
@@ -496,7 +496,7 @@ body.no-fab .fab { display:none; }
         </div>
       </div>
       <div id="goal-profile" style="display:none">
-        <p class="help">Vos repères sont calculés à partir de votre profil, de votre activité et de votre objectif.</p>
+        <p class="help">Claude calcule vos repères à partir de votre profil et de votre entraînement. Vérifiez-les, puis enregistrez.</p>
       <div class="grid2">
         <div class="field"><fieldset class="tf"><legend>Sexe</legend><select aria-label="Sexe" id="p-sexe"><option value="H">Homme</option><option value="F">Femme</option></select></fieldset></div>
         <div class="field"><fieldset class="tf"><legend>Âge</legend><input aria-label="Âge" type="number" id="p-age" inputmode="numeric"></fieldset></div>
@@ -516,6 +516,8 @@ body.no-fab .fab { display:none; }
           <option value="0.1">Prise de masse (+10 %)</option>
         </select></fieldset>
       </div>
+      <button class="btn sec" id="goal-ai-btn" onclick="calcGoalsAI()"><span class="ic ic-ai" aria-hidden="true"></span><span id="goal-ai-lbl">Calculer avec Claude</span></button>
+      <p class="help" style="margin:8px 0 16px">Envoyé à Claude : les champs ci-dessus, votre phase, vos objectifs sportifs (type, date, distance, D+), votre régime et vos moyennes d’entraînement sur 4 semaines.</p>
       </div>
       <div class="notice num" id="goal-preview" aria-live="polite" style="margin-bottom:16px"></div>
       <button class="btn" onclick="saveGoals()">Enregistrer</button>
@@ -847,7 +849,7 @@ body.no-fab .fab { display:none; }
 <script>
 "use strict";
 /* ================= Application ================= */
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.11.0";
 /* ================= État & stockage ================= */
 const LS_KEY = "assiette_v1";
 /* Modèles Claude : Sonnet 4.5 / Opus 4.1 sont retirés, Haiku 4.5 est remplacé par Haiku 5.5. */
@@ -951,15 +953,19 @@ function computeGoals(){
   const g = db.settings.goals;
   if (g.mode === "manual") return { ...DEFAULTS, ...g.manual };
   if (g.mode === "profile"){
-    const p = g.profile;
-    const base = 10*p.poids + 6.25*p.taille - 5*p.age + (p.sexe==="H"?5:-161);
-    const kcal = Math.round(base * p.act * (1+Number(p.obj)));
-    const prot = Math.round(1.8 * p.poids);
-    const lip  = Math.round(1.0 * p.poids);
-    const gluc = Math.max(0, Math.round((kcal - prot*4 - lip*9)/4));
-    return { kcal, prot, gluc, lip };
+    // Résultat de Claude s'il existe, sinon formule de Mifflin-St Jeor (hors ligne / sans clé API)
+    if (g.ai) return { kcal:g.ai.kcal, prot:g.ai.prot, gluc:g.ai.gluc, lip:g.ai.lip };
+    return formulaGoals(g.profile);
   }
   return { ...DEFAULTS };
+}
+function baseMetabolism(p){ return 10*p.poids + 6.25*p.taille - 5*p.age + (p.sexe==="H"?5:-161); }
+function formulaGoals(p){
+  const kcal = Math.round(baseMetabolism(p) * p.act * (1+Number(p.obj)));
+  const prot = Math.round(1.8 * p.poids);
+  const lip  = Math.round(1.0 * p.poids);
+  const gluc = Math.max(0, Math.round((kcal - prot*4 - lip*9)/4));
+  return { kcal, prot, gluc, lip };
 }
 
 /* ================= Données jour ================= */
@@ -2996,8 +3002,65 @@ function readGoalInputs(){
                 poids:+$("p-poids").value||75, act:+$("p-act").value, obj:+$("p-obj").value };
 }
 function updateGoalPreview(){
-  const t = computeGoals();
-  $("goal-preview").innerHTML = `Objectifs : <b>${t.kcal.toLocaleString("fr-FR")} kcal</b><br>` + MACRO_DEFS.map(m=>`<span style="white-space:nowrap"><span class="dot" style="background:${m.color}"></span> ${m.label} <b>${t[m.key]} g</b></span>`).join(" · ");
+  const t = computeGoals(), g = db.settings.goals, ai = g.mode==="profile" && g.ai;
+  const note = g.mode!=="profile" ? "" : !ai ? "Estimation par formule, en attendant le calcul de Claude."
+    : (ai.explication ? esc(ai.explication)+"<br>" : "") + (ai.profil===JSON.stringify(g.profile) ? `Calculé par Claude le ${fmtDate(ai.date)}.` : "⚠️ Votre profil a changé depuis ce calcul : relancez-le.");
+  $("goal-preview").innerHTML = `Objectifs : <b>${t.kcal.toLocaleString("fr-FR")} kcal</b><br>` + MACRO_DEFS.map(m=>`<span style="white-space:nowrap"><span class="dot" style="background:${m.color}"></span> ${m.label} <b>${t[m.key]} g</b></span>`).join(" · ")
+    + (note ? `<div style="margin-top:8px">${note}</div>` : "");
+}
+/* Objectifs calculés par Claude : le résultat reste un brouillon (affiché dans l'aperçu) tant qu'on n'a pas enregistré. */
+const SYS_PROMPT_GOALS = `Tu es un nutritionniste du sport. À partir du profil JSON fourni, fixe des objectifs quotidiens d'énergie et de macronutriments.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format exact :
+{"kcal":0,"prot_g":0,"gluc_g":0,"lip_g":0,"explication":"..."}
+Règles :
+- Ces objectifs sont FIXES chaque jour, l'app n'y ajoute pas les calories des séances : inclus la dépense moyenne d'entraînement.
+- "formule" est l'estimation de Mifflin-St Jeor de l'app. Si "entrainement_4_semaines" contient des séances, préfère ces données au niveau d'activité déclaré. Sans séance enregistrée, fie-toi au niveau déclaré : ce n'est pas une preuve d'inactivité.
+- Respecte l'objectif demandé (perte, maintien, prise). Déficit de 20 % maximum, réduit si une compétition est proche ou en phase de reprise. Jamais de déficit pour une personne mineure.
+- Ne descends jamais sous "kcal_minimum".
+- kcal = 4 × protéines + 4 × glucides + 9 × lipides. Lipides : au moins 0,8 g/kg.
+- "explication" : 2 phrases maximum, en français, vouvoiement, ce qui a pesé dans le calcul. Pas de conseil médical.`;
+function buildGoalsContext(p){
+  const from = addDays(todayStr(), -27), ws = Object.values(db.workouts).filter(w=>w.date>=from && w.date<=todayStr());
+  const sum = k => ws.reduce((s,w)=>s+(+w[k]||0), 0), sp = db.settings.sport || {};
+  return {
+    date: todayStr(),
+    profil: { sexe:p.sexe, age:p.age, taille_cm:p.taille, poids_kg:p.poids },
+    activite_declaree: $("p-act").selectedOptions[0]?.textContent, objectif: $("p-obj").selectedOptions[0]?.textContent,
+    formule: formulaGoals(p), kcal_minimum: goalsFloor(p),
+    entrainement_4_semaines: { seances:ws.length, minutes_par_semaine:r0(sum("duree_min")/4), denivele_m_par_semaine:r0(sum("denivele_m")/4),
+      kcal_par_jour:r0(sum("kcal")/28), seances_sans_kcal:ws.filter(w=>!w.kcal).length },
+    phase: sp.phase || null,
+    objectifs_sportifs: (sp.objectifs||[]).map(o=>({ type:o.type, date_cible:o.date_cible, distance_km:o.distance_km, denivele_m:o.denivele_m })),
+    regime: db.settings.diet || null
+  };
+}
+function goalsFloor(p){ return Math.round(Math.max(1200, baseMetabolism(p))); }
+// Garde-fous locaux : un résultat aberrant est refusé, et les kcal sont toujours recalculées depuis les macros.
+function parseGoalsAI(text, p){
+  const j = parseJSON(text), prot = r0(+j.prot_g), gluc = r0(+j.gluc_g), lip = r0(+j.lip_g), kcal = prot*4 + gluc*4 + lip*9;
+  const ok = [prot,gluc,lip].every(v=>Number.isFinite(v) && v>0) && Math.abs(kcal - j.kcal) <= kcal*0.05
+    && kcal >= goalsFloor(p)*0.98 && kcal <= baseMetabolism(p)*3 && prot <= p.poids*3.5 && lip >= p.poids*0.5;
+  if (!ok) throw new Error("Le résultat de Claude n’est pas cohérent. Relancez le calcul.");
+  return { kcal, prot, gluc, lip, explication:String(j.explication||"").slice(0, 400), date:todayStr(), profil:JSON.stringify(p) };
+}
+async function calcGoalsAI(){
+  if (!db.settings.apiKey) return needKey();
+  for (const [id, nom, min, max] of [["p-age","âge",10,110],["p-taille","taille",100,230],["p-poids","poids",30,300]]){
+    const v = +$(id).value;
+    if (!(v>=min && v<=max)){ $(id).focus(); return toast(`Vérifiez le champ ${nom}`, true); }
+  }
+  readGoalInputs();
+  const p = { ...db.settings.goals.profile }, snap = settingsSnap, btn = $("goal-ai-btn");
+  btn.setAttribute("aria-disabled", "true"); if (btn.dataset.busy) return; btn.dataset.busy = "1";
+  $("goal-ai-lbl").textContent = "Claude calcule…";
+  try {
+    const { text } = await claudeRequest({ system:SYS_PROMPT_GOALS, messages:[{ role:"user", content:JSON.stringify(buildGoalsContext(p)) }] });
+    // Page quittée entre-temps : on n'écrit rien dans des réglages déjà rétablis.
+    if (settingsSnap !== snap || state.page!=="settings" || state.settingsSub!=="goals") return;
+    db.settings.goals.ai = parseGoalsAI(text, p);
+    updateGoalPreview(); toast("Calcul prêt : vérifiez puis enregistrez");
+  } catch(e){ toast("✗ "+(e.message||"Calcul impossible"), true); }
+  finally { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); $("goal-ai-lbl").textContent = "Calculer avec Claude"; }
 }
 function saveGoals(){ readGoalInputs(); save(); snapSettings(); toast("Objectifs enregistrés ✓"); }
 function saveAI(){
